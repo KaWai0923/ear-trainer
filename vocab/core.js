@@ -2,6 +2,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.VocabCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const P=typeof module==='object'&&module.exports?require('./phonics.js'):globalThis.VocabPhonics;
+const K=typeof module==='object'&&module.exports?require('./course.js'):globalThis.VocabCourse;
 const DAY=86400000, SCHEMA=1;
 const CATEGORIES=['買嘢飲食','健康睇醫生','銀行理財','學校育兒','屋企維修','交通出行','政府表格','工作溝通'];
 const key=s=>String(s).trim().toLowerCase().replace(/\s+/g,' ');
@@ -30,7 +31,7 @@ function pickPhonetics(entries){
  return {ipa,ipaAccent,otherIpa,otherIpaAccent,audio,audioAccent:audio?(audioPick.accent||'unknown'):'',skippedAudio:[...new Set(skipped)]};
 }
 function dayKey(time=Date.now()){const d=new Date(time);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-function defaultState(){return {schema:SCHEMA,own:[],cards:{},activity:{},settings:{newPerDay:10,voice:'',speed:'normal'}};}
+function defaultState(){return {schema:SCHEMA,own:[],cards:{},activity:{},settings:{newPerDay:10,voice:'',speed:'normal'},course:K.defaultProgress()};}
 function schedule(previous,grade,now=Date.now()){
  if(!['again','hard','good','easy'].includes(grade))throw Error('Unknown grade');
  const p=previous||{ease:2.5,interval:0,reps:0,lapses:0,reviews:0};
@@ -46,7 +47,8 @@ function queue(words,state,now=Date.now()){
  const today=dayKey(now), introduced=Object.values(state.cards).filter(c=>c.introduced===today).length;
  const due=words.filter(w=>state.cards[w.id]&&state.cards[w.id].due<=now).sort((a,b)=>state.cards[a.id].due-state.cards[b.id].due);
  // Put personal vocabulary first, so additions do not sit behind the whole built-in bank.
- const fresh=words.filter(w=>!state.cards[w.id]).sort((a,b)=>Number(b.id.startsWith('u'))-Number(a.id.startsWith('u'))).slice(0,Math.max(0,state.settings.newPerDay-introduced));
+ // Course phrases (c…) only enter SRS when their lesson introduces them.
+ const fresh=words.filter(w=>!state.cards[w.id]&&!w.id.startsWith('c')).sort((a,b)=>Number(b.id.startsWith('u'))-Number(a.id.startsWith('u'))).slice(0,Math.max(0,state.settings.newPerDay-introduced));
  return [...due,...fresh];
 }
 function streak(activity,now=Date.now()){
@@ -70,20 +72,21 @@ function cleanWord(w,own=false){
  if(!w||typeof w!=='object')throw Error('生字格式錯誤');
  const fields={id:100,word:100,ipa:150,pos:80,meaning:500,example:1000,translation:1000,category:80,definition:1500,audio:2000};let out={};
  for(const [f,max]of Object.entries(fields)){if(w[f]!==undefined&&typeof w[f]!=='string')throw Error('生字欄位必須係文字');out[f]=(w[f]||'').trim();if(out[f].length>max)throw Error('生字欄位太長');}
- if(!/^(b\d{3,4}|u[\w-]{1,90})$/.test(out.id)||(own&&!out.id.startsWith('u'))||!out.word||!out.meaning||!out.category)throw Error('缺少必填欄位或 ID 錯誤');
+ if(!/^(b\d{3,4}|c\d{2}-\d{1,2}|u[\w-]{1,90})$/.test(out.id)||(own&&!out.id.startsWith('u'))||!out.word||!out.meaning||!out.category)throw Error('缺少必填欄位或 ID 錯誤');
  if(out.audio&&!/^https:\/\//i.test(out.audio))throw Error('發音連結必須係 HTTPS');if(w.phonics)out.phonics=P.validate(w.phonics,out.word);else if(own)out.phonics=P.draft(out.word,out.ipa);return out;
 }
 function validateState(input,builtins){
  if(!input||input.schema!==SCHEMA||!Array.isArray(input.own)||input.own.length>5000||!input.cards||typeof input.cards!=='object'||Array.isArray(input.cards)||!input.activity||typeof input.activity!=='object'||Array.isArray(input.activity))throw Error('備份格式／版本唔支援');
- const out=defaultState(),ids=new Set(builtins.map(w=>w.id)),names=new Set(builtins.map(w=>key(w.word)));
+ const out=defaultState(),ids=new Set(builtins.map(w=>w.id)),names=new Set(builtins.filter(w=>!w.id.startsWith('c')).map(w=>key(w.word)));
  out.own=input.own.map(w=>{const c=cleanWord(w,true);if(ids.has(c.id)||names.has(key(c.word)))throw Error('備份有重複生字');ids.add(c.id);names.add(key(c.word));return c;});
- for(const [id,c]of Object.entries(input.cards)){if(!ids.has(id))throw Error('備份包含唔認得嘅生字進度');
+ for(const [id,c]of Object.entries(input.cards)){if(!ids.has(id)&&!/^c\d{2}-\d{1,2}$/.test(id))throw Error('備份包含唔認得嘅生字進度');
  if(!c||typeof c!=='object'||!['ease','interval','reps','lapses','reviews','due','last'].every(k=>typeof c[k]==='number'&&Number.isFinite(c[k])&&c[k]>=0)||c.ease<1.3||c.ease>3.5||c.interval>3650||!/^\d{4}-\d{2}-\d{2}$/.test(c.introduced)||!Number.isFinite(Date.parse(c.introduced)))throw Error('進度數值錯誤');
  out.cards[id]={};for(const f of ['ease','interval','reps','lapses','reviews','due','last','introduced'])out.cards[id][f]=c[f];}
  for(const [d,n]of Object.entries(input.activity)){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isFinite(Date.parse(d))||!Number.isSafeInteger(n)||n<0)throw Error('學習紀錄錯誤');out.activity[d]=n;}
  const limit=input.settings?.newPerDay;if(!Number.isInteger(limit)||limit<1||limit>50)throw Error('每日新字數量錯誤');out.settings.newPerDay=limit;
  if(['normal','slow','slower'].includes(input.settings.speed))out.settings.speed=input.settings.speed;
- if(typeof input.settings.voice==='string')out.settings.voice=input.settings.voice.slice(0,300);return out;
+ if(typeof input.settings.voice==='string')out.settings.voice=input.settings.voice.slice(0,300);
+ out.course=K.cleanProgress(input.course);return out;
 }
 function parseDictionary(entries,query){
  const list=(Array.isArray(entries)?entries:[]).filter(e=>e&&typeof e==='object');
