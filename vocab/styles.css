@@ -524,3 +524,37 @@ body.focus-mode .toasts{bottom:calc(84px + env(safe-area-inset-bottom))}
 .chat-msg.tappable{cursor:pointer}
 .coach-fail{border-color:var(--border-strong);background:var(--surface)}
 [hidden]{display:none!important}
+/* v1.5 */
+nav button span{display:flex;align-items:center;justify-content:center;height:24px}
+nav button span svg{display:block}
+nav button{max-width:110px}
+.recall-tag{margin-bottom:var(--space-2)}
+.recall-prompt{font-size:20px;font-weight:600;margin:var(--space-2) 0 var(--space-1)}
+.recall-hint{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;color:var(--text-muted);margin:0 0 var(--space-3);word-break:break-word}
+.recall-form{display:grid;gap:var(--space-2);margin-top:var(--space-2)}
+.recall-form input{font-size:17px;min-height:48px}
+.recall-form .btn-row button{flex:1}
+.dict-diff{font-size:17px;line-height:1.8}
+.dict-diff .hit{color:var(--success-text)}
+.dict-diff .miss{color:var(--danger-text);text-decoration:underline wavy;text-underline-offset:4px;font-weight:600}
+.cs-notes summary{cursor:pointer;font-weight:600;min-height:var(--tap);display:flex;align-items:center}
+.cs-list{list-style:none;padding:0;margin:var(--space-2) 0 0;display:grid;gap:var(--space-2)}
+.cs-list li{border-top:1px solid var(--border);padding-top:var(--space-2)}
+.cs-list .fine{margin:2px 0 0}
+.cs-top{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.cs-phrase{font-weight:600}
+.cs-sound{color:var(--accent-text);font-style:italic}
+.fluency-clock{font-size:44px;font-weight:700;text-align:center;margin:var(--space-2) 0;font-variant-numeric:tabular-nums}
+.fluency .quiz-dots span{width:auto;padding:0 8px;border-radius:var(--radius-pill)}
+.ear-options{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin:var(--space-4) 0}
+.ear-opt{min-height:72px;font-size:22px;font-weight:600;justify-content:center;text-align:center}
+.plan-line{margin-top:var(--space-1)}
+button.plan-line{padding-left:0}
+.plan-chips button{font-size:13px}
+/* reading: bigger tap rows; taps between words pick the nearest word */
+.read-sent{line-height:2.05}
+.read-en .w{padding:7px 1px;margin:-7px 0}
+/* chat: composer + hold-to-talk pinned to the bottom */
+#chat .chat-form{position:sticky;bottom:0;z-index:4;background:var(--bg);padding:var(--space-2) 0 calc(var(--space-2) + env(safe-area-inset-bottom));border-top:1px solid var(--border);margin-top:var(--space-3)}
+#chat .chat-form textarea{min-height:56px}
+.hold-btn{min-height:52px;font-size:16px}

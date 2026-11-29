@@ -25,6 +25,7 @@ Look only at Ka Wai's lines. Pick at most 2 of his sentences that could be more 
 - "you": his original sentence,
 - "better": a short, natural Canadian English version,
 - "zh": a short explanation in Traditional Chinese, written in Hong Kong Cantonese style, under 40 characters. If a word is a common pronunciation trap for Cantonese speakers (final consonants, th, v/w, l/n, r, consonant clusters), you may mention it.
+Prefer errors that are typical for Cantonese speakers: missing -s/-ed, a/the, wrong tense, "I very like", "Although…but…", "There have…", missing subject or "it". Only point out what really matters for being understood.
 If all his sentences were fine, give 1 useful alternative phrase for this situation instead (use "you": "").
 Be encouraging. Respond ONLY with JSON in this exact shape: {"notes":[{"you":"...","better":"...","zh":"..."}]}`;}
 function transcript(msgs,who='Them'){return msgs.filter(m=>m.role==='user'||m.role==='assistant').map(m=>`${m.role==='user'?'Ka Wai':who}: ${m.content}`).join('\n');}

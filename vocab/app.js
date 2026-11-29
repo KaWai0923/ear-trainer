@@ -1,10 +1,10 @@
 /* Everyday English: local-first, no framework, no account, no analytics. */
 'use strict';
 (()=>{
-const P=window.VocabPhonics,C=window.VocabCore,K=window.VocabCourse,A=window.VocabAI,$=id=>document.getElementById(id),STORE='everyday-vocab-v1';
+const P=window.VocabPhonics,C=window.VocabCore,K=window.VocabCourse,A=window.VocabAI,D=window.VocabDrills,$=id=>document.getElementById(id),STORE='everyday-vocab-v1';
 let builtins=[],state=C.defaultState(),tab='home',session=null,current=null,revealed=false,graded=false,visibleCount=60;
 let noticeTimer,recordTimer,recorder=null,recordStream=null,recordURL='',recordToken=0,dictAudio=null,lookupController=null,editorEpoch=0,dictController=null,dictEpoch=0,dictEntry=null;
-let course=null,courseWords=[],reading=null,lessonRun=null,readRun=null,chat=null,holdRec=null;
+let course=null,courseWords=[],reading=null,lessonRun=null,readRun=null,earRun=null,fluencyTimer=null,chat=null,holdRec=null;
 let speechToken=0,lastCancel=0,speechTimer,speechResolve=null,recognizer=null,recognitionToken=0,recognitionTimer,recognitionHost=null;
 // WebKit can drop an utterance spoken immediately after cancel(); wait a beat there.
 const SPEECH_GAP=120;
@@ -18,7 +18,7 @@ function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefine
 function button(text,action,cls='secondary'){const b=el('button',text,cls);b.type='button';b.onclick=action;return b;}
 function network(){const off=navigator.onLine===false;$('network').textContent=off?'離線 · 本機儲存':'本機儲存';$('network').classList.toggle('offline',off);document.querySelector('header')?.classList.toggle('is-offline',off);}
 function cleanupAudio(){stopSpeech();stopHold();stopRecognition();recordToken++;clearTimeout(recordTimer);if(recorder&&recorder.state!=='inactive')recorder.stop();recorder=null;if(recordStream)recordStream.getTracks().forEach(t=>t.stop());recordStream=null;if(recordURL)URL.revokeObjectURL(recordURL);recordURL='';$('recording').pause();$('recording').removeAttribute('src');$('recording').hidden=true;$('record').textContent='開始錄音';$('record-status').textContent='';if(dictAudio){dictAudio.pause();dictAudio=null;}cancelSpeech();}
-function navigate(next){if(next!=='review'){cleanupAudio();session=null;current=null;}clearNotice();setFocus(['lesson','chat','reading'].includes(next),next);tab=next;document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==next);const navTab=['lesson','chat','reading'].includes(next)?'home':next;document.querySelectorAll('nav [data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===navTab);if(b.dataset.tab===navTab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(next==='home')renderHome();if(next==='library'){visibleCount=60;renderLibrary();}if(next==='dict')renderDict();if(next==='settings'){$('daily-limit').value=state.settings.newPerDay;$('speed-select').value=state.settings.speed;populateVoices();renderAISettings();}window.scrollTo(0,0);}
+function navigate(next){if(next!=='review'){cleanupAudio();session=null;current=null;}clearNotice();stopFluency();setFocus(['lesson','chat','reading','ear'].includes(next),next);tab=next;document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==next);const navTab=['lesson','chat','reading','ear'].includes(next)?'home':next==='add'?'library':next;document.querySelectorAll('nav [data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===navTab);if(b.dataset.tab===navTab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(next==='home')renderHome();if(next==='library'){visibleCount=60;renderLibrary();}if(next==='dict')renderDict();if(next==='settings'){$('plan-cue').value=state.settings.plan||'';$('daily-limit').value=state.settings.newPerDay;$('speed-select').value=state.settings.speed;populateVoices();renderAISettings();}window.scrollTo(0,0);}
 function renderHome(){
  {const hero=document.querySelector('#home .hero');if(hero)hero.hidden=Object.keys(state.cards).length>0||K.passedCount(state.course)>0;}
  renderCourseCard();const s=C.stats(words(),state),q=C.queue(words(),state);$('today-label').textContent=new Intl.DateTimeFormat('zh-Hant-HK',{month:'long',day:'numeric',weekday:'short'}).format(new Date());
@@ -54,14 +54,14 @@ function phonicsFor(w){return w.phonics||P.draft(w.word,w.ipa);}
 function stopSpeech(){speechToken++;clearTimeout(speechTimer);if(speechResolve){const fn=speechResolve;speechResolve=null;fn(false);}if(dictAudio){dictAudio.pause();dictAudio=null;}cancelSpeech();document.querySelectorAll('.speaking-syllable').forEach(n=>n.classList.remove('speaking-syllable'));}
 function stopRecognition(){recognitionToken++;clearTimeout(recognitionTimer);if(recognizer){recognizer.onresult=recognizer.onerror=recognizer.onend=null;try{recognizer.abort();}catch(e){}recognizer=null;}if(recognitionHost){recognitionHost.querySelector('.practice-status').textContent='已停止辨識。';recognitionHost.querySelector('.practice-start').textContent='🎙 練習讀音';recognitionHost=null;}}
 function chooseVoice(){const v=voices();return v.find(x=>x.voiceURI===state.settings.voice)||v.find(x=>/^en-CA$/i.test(x.lang))||v.find(x=>/^en-US$/i.test(x.lang))||v[0];}
-function utter(text,speed,token){return new Promise(resolve=>{
+function utter(text,speed,token,voice){return new Promise(resolve=>{
  if(token!==speechToken)return resolve(false);const finish=ok=>{if(speechResolve===finish){speechResolve=null;clearTimeout(speechTimer);}resolve(ok);};speechResolve=finish;
- try{const u=new SpeechSynthesisUtterance(text),chosen=chooseVoice();if(chosen)u.voice=chosen;u.lang=chosen?.lang||'en-US';u.rate=P.rate(speed,P.isIOS(navigator));u.onend=()=>finish(token===speechToken);u.onerror=e=>{if(token===speechToken&&!['interrupted','canceled'].includes(e.error))tell('發音未能完成，可以換聲線或者再撳一次。');finish(false);};speechTimer=setTimeout(()=>{if(token===speechToken){cancelSpeech();tell('聲線冇回應，已停止。請再試或換聲線。');}finish(false);},30000);const go=()=>{if(token===speechToken&&speechResolve===finish)window.speechSynthesis.speak(u);};const gap=P.needsSpeechGap(navigator)?Math.max(0,SPEECH_GAP-(Date.now()-lastCancel)):0;if(gap)setTimeout(go,gap);else go();
+ try{const u=new SpeechSynthesisUtterance(text),chosen=voice||chooseVoice();if(chosen)u.voice=chosen;u.lang=chosen?.lang||'en-US';u.rate=P.rate(speed,P.isIOS(navigator));u.onend=()=>finish(token===speechToken);u.onerror=e=>{if(token===speechToken&&!['interrupted','canceled'].includes(e.error))tell('發音未能完成，可以換聲線或者再撳一次。');finish(false);};speechTimer=setTimeout(()=>{if(token===speechToken){cancelSpeech();tell('聲線冇回應，已停止。請再試或換聲線。');}finish(false);},30000);const go=()=>{if(token===speechToken&&speechResolve===finish)window.speechSynthesis.speak(u);};const gap=P.needsSpeechGap(navigator)?Math.max(0,SPEECH_GAP-(Date.now()-lastCancel)):0;if(gap)setTimeout(go,gap);else go();
  }catch(e){finish(false);tell('發音未能啟動，請再撳一次。');}
  });}
 function pauseSpeech(ms,token){return new Promise(resolve=>{if(token!==speechToken)return resolve(false);const finish=ok=>{if(speechResolve===finish){speechResolve=null;clearTimeout(speechTimer);}resolve(ok);};speechResolve=finish;speechTimer=setTimeout(()=>finish(token===speechToken),ms);});}
 async function speakSequence(steps){$('recording').pause();stopRecognition();stopSpeech();if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){tell('呢個瀏覽器冇系統發音功能，請用 Safari 或換聲線。');return;}const token=speechToken;
- for(const step of steps){if(token!==speechToken)break;document.querySelectorAll('.speaking-syllable').forEach(n=>n.classList.remove('speaking-syllable'));if(step.index!==undefined)document.querySelectorAll(`[data-syll-index="${step.index}"]`).forEach(n=>n.classList.add('speaking-syllable'));if(!await utter(step.text,step.speed||'slow',token))break;if(step.pause&&!await pauseSpeech(step.pause,token))break;}
+ for(const step of steps){if(token!==speechToken)break;document.querySelectorAll('.speaking-syllable').forEach(n=>n.classList.remove('speaking-syllable'));if(step.index!==undefined)document.querySelectorAll(`[data-syll-index="${step.index}"]`).forEach(n=>n.classList.add('speaking-syllable'));if(!await utter(step.text,step.speed||'slow',token,step.voice))break;if(step.pause&&!await pauseSpeech(step.pause,token))break;}
  if(token===speechToken)document.querySelectorAll('.speaking-syllable').forEach(n=>n.classList.remove('speaking-syllable'));
 }
 function speakTTS(text,speed='normal'){return speakSequence([{text,speed:speed===true?(state.settings.speed==='slower'?'slower':'slow'):speed===false?'normal':speed}]);}
@@ -228,7 +228,7 @@ function speakLines(lines,speed,pause=350){return speakSequence(lines.map((text,
 function playBtn(text,label='▶',speed='normal',cls='secondary icon-btn'){const b=button(label,()=>speakTTS(text,speed),cls);b.setAttribute('aria-label',(speed==='normal'?'播放：':'慢速播放：')+text);return b;}
 function dueAll(){const now=Date.now();return words().filter(w=>state.cards[w.id]&&state.cards[w.id].due<=now).sort((a,b)=>(Number(b.id.startsWith('c'))-Number(a.id.startsWith('c')))||state.cards[a.id].due-state.cards[b.id].due);}
 function dueCards(n){return dueAll().slice(0,n);}
-function setFocus(on,view){document.body.classList.toggle('focus-mode',!!on);for(const [id,v] of [['lesson-foot','lesson'],['reading-foot','reading']]){const f=$(id);if(!f)continue;if(f.parentElement!==document.body)document.body.append(f);/* fixed footers live on <body> so no animated ancestor traps position:fixed */if(v!==view)f.hidden=true;else if(v==='reading')f.hidden=false;}}
+function setFocus(on,view){document.body.classList.toggle('focus-mode',!!on);for(const [id,v] of [['lesson-foot','lesson'],['reading-foot','reading'],['ear-foot','ear']]){const f=$(id);if(!f)continue;if(f.parentElement!==document.body)document.body.append(f);/* fixed footers live on <body> so no animated ancestor traps position:fixed */if(v!==view)f.hidden=true;else if(v==='reading')f.hidden=false;}}
 function renderCourseCard(){const host=$('course-card');if(!course){host.hidden=true;return;}host.hidden=false;host.replaceChildren();
  const total=course.lessons.length,cur=K.current(state.course,total),doneToday=K.passedToday(state.course,C.dayKey()),passed=K.passedCount(state.course),s=C.stats(words(),state);
  const top=el('div',undefined,'course-top');top.append(el('span',`Day ${cur===null?total:cur} / ${total} · 約 10 分鐘`,'eyebrow course-eyebrow'),el('span',`${passed}/${total}`,'fine'));host.append(top);
@@ -238,7 +238,8 @@ function renderCourseCard(){const host=$('course-card');if(!course){host.hidden=
   if(doneToday){host.append(el('p','今日完成咗 ✓','eyebrow success-text'),el('h2','好嘢，聽日見！'),el('p',`下一課：Day ${cur}「${l.zh}」。`,'fine'));const b=button(`想再學多一課：Day ${cur} →`,()=>startLesson(cur),'secondary full');b.id='course-start';host.append(b);}
   else{host.append(el('h2',l.zh+(l.review?' · 週複習':'')),el('p',l.en,'fine course-en'),el('p',l.goal));const b=button('開始今日課堂 →',()=>startLesson(cur),'primary full');b.id='course-start';host.append(b);
    if(state.course.attempts[cur])host.append(el('p','上次小測未過關，再做一次就得。','fine'));}}
- const meta=el('p',`今日要溫 ${s.due} 張卡${s.streak?` · 連續 ${s.streak} 日`:''}`,'fine course-meta');meta.id='course-due';host.append(meta);
+ const wk=D.weekDays(state.activity,state.course,C.dayKey());const meta=el('p',`今日要溫 ${s.due} 張卡 · 本週 ${wk}/7 日${s.streak>1?` · 連續 ${s.streak} 日`:''}`,'fine course-meta');meta.id='course-due';host.append(meta);
+ if(state.settings.plan){const pl=el('p',`📍 你嘅計劃：${state.settings.plan}`,'fine plan-line');pl.id='plan-line';host.append(pl);}else{const pb=button('📍 定一個「幾時做」嘅計劃 →',()=>{navigate('settings');setTimeout(()=>$('plan-panel')?.scrollIntoView({block:'start'}),50);},'text-button plan-line');pb.id='plan-set';host.append(pb);}
  const lastRead=[...Object.keys(state.course.passed)].map(Number).sort((a,b)=>b-a).find(d=>readingOf(d)&&!state.course.read[d]);
  if(lastRead){const rb=button(`📖 選做閱讀：Day ${lastRead}「${readingOf(lastRead).zh}」`,()=>openReading(lastRead),'secondary full');rb.id='home-reading';host.append(rb);}
  const list=el('details',undefined,'course-days');list.append(el('summary','所有課堂同閱讀'));const ol=el('ol');
@@ -247,7 +248,8 @@ function renderCourseCard(){const host=$('course-card');if(!course){host.hidden=
   if(open&&readingOf(l.day)){const rb=button(state.course.read[l.day]?'📖✓':'📖',()=>openReading(l.day),'secondary read-btn');rb.dataset.readDay=String(l.day);rb.setAttribute('aria-label',`Day ${l.day} 閱讀：${readingOf(l.day).zh}`);li.append(rb);}
   if(!open){const why=el('p',`完成 Day ${l.day-1} 嘅小測先會解鎖。`,'fine lock-why');why.hidden=l.day!==cur+1;li.append(why);}
   ol.append(li);}
- list.append(ol);host.append(list);}
+ list.append(ol);host.append(list);
+ const ear=button('👂 練耳 1 分鐘：分辨 th／v／l／r 等音（選做）',openEar,'secondary full');ear.id='open-ear';host.append(ear);}
 function startLesson(day){if(!course||!K.unlocked(state.course,day))return;const due=dueAll();lessonRun={day,lesson:lessonOf(day),step:0,review:due.slice(0,REVIEW_MAX),moreDue:Math.max(0,due.length-REVIEW_MAX),ri:0,revealed:false,showZh:false,showAnswer:false,quiz:null,resp:[],qi:0,result:null};navigate('lesson');renderLesson();}
 function goStep(n){stopSpeech();lessonRun.step=Math.max(0,Math.min(LSTEPS.length-1,n));renderLesson();window.scrollTo(0,0);}
 function renderLesson(){const r=lessonRun;if(!r){navigate('home');return;}const s=LSTEPS[r.step],host=$('lesson-body'),foot=$('lesson-foot');host.replaceChildren();foot.replaceChildren();
@@ -257,17 +259,18 @@ function renderLesson(){const r=lessonRun;if(!r){navigate('home');return;}const 
  ({review:stepReview,listen:stepListen,chunks:stepChunks,grammar:stepGrammar,speak:stepSpeak,quiz:stepQuiz})[s.key](host,r,foot);
  if(s.key!=='quiz'){if(r.step>0)foot.append(button('←',()=>goStep(r.step-1),'secondary back-btn'));const next=button(r.step===LSTEPS.length-2?'去小測 →':'下一步 →',()=>goStep(r.step+1),'primary');next.id='lesson-next';foot.append(next);}
  $('lesson-foot').hidden=!foot.childElementCount;}
-function stepReview(host,r){host.append(el('h2','先溫到期卡'),el('p','先自己諗，再揭答案。記唔起都唔緊要，佢會快啲再出現。','fine'));
+function stepReview(host,r){host.append(el('h2','先溫到期卡'),el('p','課堂句子：睇中文，自己打返英文出嚟（由腦諗出嚟記得最實）。生字：先諗，再揭答案。','fine'));
  if(!r.review.length){host.append(el('div','而家冇到期卡 ✓ 直接去下一步。','lesson-card ok'));return;}
  if(r.ri>=r.review.length){host.append(el('div',`溫完 ${r.review.length} 張 ✓`,'lesson-card ok'));if(r.moreDue)host.append(el('p',`仲有 ${r.moreDue} 張到期，上完堂可以喺主頁用 Flashcard 慢慢溫。`,'fine'));return;}
- const w=r.review[r.ri],card=el('div',undefined,'lesson-card');card.append(el('span',`${r.ri+1} / ${r.review.length}${r.moreDue?`（另有 ${r.moreDue} 張留俾 Flashcard）`:''}`,'fine review-count'));const h=el('h3',w.word);h.lang='en';card.append(h);const row=el('div',undefined,'btn-row');row.append(button('🔊',()=>speak(w,'normal'),'secondary icon-btn'),button('🐢',()=>speak(w,'slow'),'secondary icon-btn'));card.append(row);
+ const w=r.review[r.ri],card=el('div',undefined,'lesson-card');card.append(el('span',`${r.ri+1} / ${r.review.length}${r.moreDue?`（另有 ${r.moreDue} 張留俾 Flashcard）`:''}`,'fine review-count'));
+ if(w.id.startsWith('c')){card.append(el('span','中文 → 英文：打出嚟','tag recall-tag'));recallCard(card,w,r);host.append(card);return;}const h=el('h3',w.word);h.lang='en';card.append(h);const row=el('div',undefined,'btn-row');row.append(button('🔊',()=>speak(w,'normal'),'secondary icon-btn'),button('🐢',()=>speak(w,'slow'),'secondary icon-btn'));card.append(row);
  if(!r.revealed)card.append(button('揭開答案',()=>{r.revealed=true;renderLesson();},'primary full'));
  else{card.append(el('p',w.meaning,'lesson-zh'));if(w.example){const ex=el('p',w.example,'lesson-en');ex.lang='en';card.append(ex,el('p',w.translation||'','fine'));}
   const g=el('div',undefined,'grade-row');for(const [grade,label]of [['again','唔記得'],['good','記得'],['easy','好容易']])g.append(button(label,()=>{state.cards[w.id]=C.schedule(state.cards[w.id],grade);const d=C.dayKey();state.activity[d]=(state.activity[d]||0)+1;save();r.ri++;r.revealed=false;renderLesson();},grade==='again'?'secondary':'primary'));card.append(g);}
  host.append(card);}
 function stepListen(host,r){const l=r.lesson;host.append(el('h2','聽一段對話'),el('p',r.heard?'聽完喇，可以撳「顯示中文」對吓明唔明。撳任何一句可以單獨再聽。':'第一次淨係聽，唔好睇中文。撳任何一句可以單獨再聽。','fine'));
  const row=el('div',undefined,'btn-row');row.append(button('▶ 播放全段',async()=>{await speakLines(l.dialogue.map(d=>d.en),'normal');if(lessonRun===r&&!r.heard){r.heard=true;const tip=host.querySelector('p.fine');if(tip)tip.textContent='聽完喇，可以撳「顯示中文」對吓明唔明。撳任何一句可以單獨再聽。';}},'primary'),button('🐢 慢速',()=>speakLines(l.dialogue.map(d=>d.en),'slow')),button(r.showZh?'隱藏中文':'顯示中文',()=>{r.showZh=!r.showZh;renderLesson();}));host.append(row);
- const box=el('div',undefined,'dialogue');l.dialogue.forEach((d,i)=>{const b=el('button',undefined,'dlg-line '+(d.s==='Y'?'you':'them'));b.type='button';b.dataset.syllIndex=String(i);b.onclick=()=>speakSequence([{text:d.en,speed:'normal',index:i}]);b.append(el('span',(d.s==='Y'?'你':'對方')+' 🔈','dlg-who'));const en=el('span',d.en,'dlg-en');en.lang='en';b.append(en);if(r.showZh)b.append(el('span',d.zh,'dlg-zh'));box.append(b);});host.append(box);}
+ const box=el('div',undefined,'dialogue');l.dialogue.forEach((d,i)=>{const b=el('button',undefined,'dlg-line '+(d.s==='Y'?'you':'them'));b.type='button';b.dataset.syllIndex=String(i);b.onclick=()=>speakSequence([{text:d.en,speed:'normal',index:i}]);b.append(el('span',(d.s==='Y'?'你':'對方')+' 🔈','dlg-who'));const en=el('span',d.en,'dlg-en');en.lang='en';b.append(en);if(r.showZh)b.append(el('span',d.zh,'dlg-zh'));box.append(b);});host.append(box);csNotesCard(host,r);dictationCard(host,r);}
 function stepChunks(host,r){const added=K.introduce(state.cards,r.lesson,Date.now(),C.dayKey());if(added.length)save();
  host.append(el('h2','今日嘅句子'),el('p','每句聽一次、慢速聽一次，再大聲讀出嚟。呢啲句子已經自動加入你嘅生字卡。','fine'));
  r.lesson.chunks.forEach(c=>{const card=el('div',undefined,'chunk-card');const en=el('strong',c.en);en.lang='en';const row=el('div',undefined,'btn-row');row.append(playBtn(c.en,'▶'),playBtn(c.en,'🐢','slow'));card.append(en,el('span',c.zh,'lesson-zh'),row);host.append(card);});}
@@ -276,7 +279,8 @@ function stepSpeak(host,r){const l=r.lesson;host.append(el('h2','跟讀，然後
  const sh=el('div',undefined,'lesson-card');sh.append(el('h3','① Shadowing 跟讀'),el('p','撳掣之後，每句慢速讀一次，中間會停幾秒，你即刻跟住讀出聲。唔使完美，重點係節奏同字尾。','fine'));sh.append(button('▶ 開始逐句跟讀',()=>speakSequence(l.chunks.map(c=>({text:c.en,speed:'slow',pause:2600}))),'primary full'));host.append(sh);
  const sp=el('div',undefined,'lesson-card');sp.append(el('h3','② 你會點答？'));const them=el('p',`對方：“${l.speak.them}”`,'lesson-en');them.lang='en';const row=el('div',undefined,'btn-row');row.append(playBtn(l.speak.them,'▶ 聽對方講'));sp.append(them,row,el('p','先自己大聲講你嘅答案，再揭建議講法。','fine'));
  if(!r.showAnswer)sp.append(button('揭建議講法',()=>{r.showAnswer=true;renderLesson();},'secondary full'));else{const a=el('p',l.speak.answer,'lesson-en strong');a.lang='en';const row2=el('div',undefined,'btn-row');row2.append(playBtn(l.speak.answer,'▶'),playBtn(l.speak.answer,'🐢','slow'));sp.append(a,el('p',l.speak.zh,'lesson-zh'),row2);}host.append(sp);
- const ai=el('div',undefined,'lesson-card');ai.append(el('h3','③ 同 AI 練呢個情境（選用）'),el('p',A.loadConfig(localStorage)?'AI 會扮演對方，同你傾幾句，之後俾你一兩點更自然嘅講法。':'要喺設定貼上你自己嘅 Groq／Gemini key 先用到。冇 key 唔影響完成今日課堂。','fine'));const b=button('🤖 同 AI 練',()=>openChat(r.day),'secondary full');b.id='open-chat';ai.append(b);host.append(ai);}
+ fluencyCard(host,r);
+ const ai=el('div',undefined,'lesson-card');ai.append(el('h3','④ 同 AI 練呢個情境（選用）'),el('p',A.loadConfig(localStorage)?'AI 會扮演對方，同你傾幾句，之後俾你一兩點更自然嘅講法。':'要喺設定貼上你自己嘅 Groq／Gemini key 先用到。冇 key 唔影響完成今日課堂。','fine'));const b=button('🤖 同 AI 練',()=>openChat(r.day),'secondary full');b.id='open-chat';ai.append(b);host.append(ai);}
 /* Quiz: one question per page, instant feedback, final score. Gate (≥80%) + retry unchanged. */
 function quizLegend(it){return it.type==='listen'?'🎧 '+it.prompt:it.type==='zh2en'?'邊句係「'+it.prompt+'」？':it.type==='cloze'?'填返個字':'文法';}
 function quizAnswered(r,i){const v=r.resp[i];return v!==null&&v!==undefined&&!(typeof v==='string');}
@@ -320,7 +324,7 @@ function renderReading(){const r=readRun;if(!r){navigate('home');return;}const r
  const text=el('div',undefined,'read-text');text.id='read-text';rd.sentences.forEach((s,i)=>{const p=el('p',undefined,'read-sent');p.dataset.syllIndex=String(i);const en=el('span',undefined,'read-en');en.lang='en';
   for(const part of wordToks(s.en)){if(/^[A-Za-z]/.test(part)){const w=el('span',part,'w'+(lookupLocal(part,rd)?.src==='今篇註解'?' glossed':''));w.tabIndex=0;w.setAttribute('role','button');w.dataset.word=part;w.dataset.sent=String(i);en.append(w);}else en.append(document.createTextNode(part));}
   p.append(en);if(r.showZh)p.append(el('span',s.zh,'read-zh'));text.append(p);});
- text.onclick=e=>{const w=e.target.closest('.w');if(w)pickWord(w.dataset.word,Number(w.dataset.sent));};text.onkeydown=e=>{const w=e.target.closest('.w');if(w&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickWord(w.dataset.word,Number(w.dataset.sent));}};host.append(text);
+ text.onclick=e=>{let w=e.target.closest('.w');if(!w){const s=e.target.closest('.read-sent');if(s)w=nearestWord(s,e.clientX,e.clientY);}if(w)pickWord(w.dataset.word,Number(w.dataset.sent));};text.onkeydown=e=>{const w=e.target.closest('.w');if(w&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickWord(w.dataset.word,Number(w.dataset.sent));}};host.append(text);
  if(r.picked)host.append(wordSheet(r));
  const qbox=el('div',undefined,'read-questions');qbox.append(el('h3','理解題'));r.qs.forEach((q,qi)=>{const box=el('div',undefined,'quiz-item');const qq=el('p',`${qi+1}. ${q.q}`,'quiz-q');qq.lang='en';box.append(qq,el('p',q.zh,'fine'));const done=r.answers[qi]!==null;
   const opts=el('div',undefined,'quiz-options');q.options.forEach((o,j)=>{const b=button(o,()=>{if(r.answers[qi]!==null)return;r.answers[qi]=j;if(r.answers.every(a=>a!==null)){state.course.read[r.day]=C.dayKey();save();}renderReading();},'quiz-option read-opt');b.lang='en';if(done){b.disabled=true;if(j===q.answer)b.classList.add('is-answer');else if(j===r.answers[qi])b.classList.add('is-wrong');}opts.append(b);});box.append(opts);
@@ -385,7 +389,54 @@ function setupAISettings(){$('ai-provider').onchange=()=>{$('ai-model').placehol
  $('ai-save').onclick=()=>{const old=A.loadConfig(localStorage),key=$('ai-key').value.trim()||(old&&old.provider===$('ai-provider').value?old.key:'');try{A.saveConfig(localStorage,{provider:$('ai-provider').value,key,model:$('ai-model').value});renderAISettings();tell('已儲存 AI 設定（只喺呢部機）。');}catch(e){$('ai-status').textContent=e.message;}};
  $('ai-clear').onclick=()=>{A.clearConfig(localStorage);renderAISettings();tell('已刪除 AI key。');};
  $('ai-test').onclick=async()=>{const cfg=A.loadConfig(localStorage);if(!cfg){$('ai-status').textContent='請先儲存 key。';return;}$('ai-test').disabled=true;$('ai-status').textContent='測試緊…';try{await A.complete(cfg,[{role:'user',content:'Reply with just: OK'}],{maxTokens:20,temperature:0});$('ai-status').textContent='✓ 連線成功：'+A.PROVIDERS[cfg.provider].label+' · '+A.modelOf(cfg);}catch(e){$('ai-status').textContent=A.errorText(e);}finally{$('ai-test').disabled=false;}};}
-window.__vocabDebug={lesson:()=>lessonRun,chat:()=>chat,reading:()=>readRun,state:()=>state};
+/* ===== v1.5: typed recall, dictation + connected speech, 3-round fluency, ear drill, plan/week ===== */
+function recallCard(card,w,r){const isCourse=w.id.startsWith('c');card.append(el('p',w.meaning,'lesson-zh recall-prompt'));const hn=el('p',D.hint(w.word),'recall-hint');hn.lang='en';card.append(hn);
+ if(!r.recall){const f=el('form',undefined,'recall-form');f.onsubmit=e=>{e.preventDefault();const v=$('recall-input').value;r.recall={typed:v,...D.recallCheck(w.word,v)};renderLesson();};
+  const inp=el('input');inp.id='recall-input';inp.type='text';inp.lang='en';inp.autocomplete='off';inp.setAttribute('autocapitalize','none');inp.setAttribute('autocorrect','off');inp.spellcheck=false;inp.setAttribute('enterkeyhint','done');inp.setAttribute('aria-label','用英文打出嚟');inp.placeholder='用英文打出嚟…';
+  const row=el('div',undefined,'btn-row');const chk=el('button','對答案','primary');chk.type='submit';chk.id='recall-check';row.append(chk,button('唔記得，睇答案',()=>{r.recall={typed:'',result:'skip',grade:'again'};renderLesson();},'secondary'));f.append(inp,row);card.append(f);setTimeout(()=>inp.focus({preventScroll:true}),0);return;}
+ const rc=r.recall,ok=rc.result==='exact',close=rc.result==='close';
+ card.append(el('p',ok?'✓ 完全啱！':close?'差少少 ✓ 照計記得（有啲難）':rc.result==='skip'?'冇問題，記住佢，等陣會再出。':'未啱，睇吓正確講法：','quiz-feedback '+(ok||close?'ok':'no')));
+ const ans=el('p',w.word,'lesson-en strong');ans.lang='en';card.append(ans);if(rc.typed&&!ok){const y=el('p','你打：'+rc.typed,'fine');card.append(y);}
+ const row=el('div',undefined,'btn-row');row.append(playBtn(w.word,'🔊'),playBtn(w.word,'🐢','slow'));card.append(row);
+ const g=el('div',undefined,'grade-row');const apply=grade=>{state.cards[w.id]=C.schedule(state.cards[w.id],grade);const d=C.dayKey();state.activity[d]=(state.activity[d]||0)+1;save();r.ri++;r.revealed=false;r.recall=null;renderLesson();};
+ const nb=button('下一張 →',()=>apply(rc.grade),'primary');nb.id='recall-next';g.append(nb);if(!ok&&rc.result!=='skip')g.append(button('其實我識（記得）',()=>apply('good'),'secondary'));card.append(g);
+ speakTTS(w.word,'normal');}
+function dictationCard(host,r){const l=r.lesson,pick=D.dictationLine(l.dialogue);if(!pick)return;const card=el('div',undefined,'lesson-card dictation');card.id='dictation';
+ card.append(el('h3','✍️ 聽寫一句（選做，約 1 分鐘）'),el('p','真人講快會連埋、吞音。聽一句（正常速度），打你聽到嘅字。','fine'));
+ const row=el('div',undefined,'btn-row');row.append(button('▶ 播放',()=>speakTTS(pick.line.en,'normal'),'secondary'),button('🐢',()=>speakTTS(pick.line.en,'slow'),'secondary icon-btn'));card.append(row);
+ if(!r.dict){const f=el('form',undefined,'recall-form');f.onsubmit=e=>{e.preventDefault();r.dict={typed:$('dict-input').value,...D.diffWords(pick.line.en,$('dict-input').value)};renderLesson();};const inp=el('input');inp.id='dict-input';inp.type='text';inp.lang='en';inp.autocomplete='off';inp.setAttribute('autocapitalize','none');inp.setAttribute('autocorrect','off');inp.spellcheck=false;inp.placeholder='打你聽到嘅…';inp.setAttribute('aria-label','聽寫');const b=el('button','對答案','primary');b.type='submit';b.id='dict-check';f.append(inp,b);card.append(f);}
+ else{const d=r.dict,out=el('p',undefined,'dict-diff');out.lang='en';d.words.forEach((x,i)=>{if(i)out.append(' ');out.append(el('span',x.w,x.ok?'hit':'miss'));});card.append(el('p',`聽到 ${d.hit} / ${d.total} 個字${d.ratio>=.8?' 👍':''}`,'quiz-feedback '+(d.ratio>=.8?'ok':'no')),out,el('p','紅色係漏咗或者錯咗嘅字。對住下面「講快會變」再聽一次。','fine'));card.append(button('再試一次',()=>{r.dict=null;renderLesson();},'secondary'));}
+ host.append(card);}
+function csNotesCard(host,r){const seen=new Set(),items=[];for(const d of r.lesson.dialogue)for(const n of D.notes(d.en)){const k=n.phrase;if(seen.has(k))continue;seen.add(k);items.push({...n,line:d.en});}
+ if(!items.length)return;const det=el('details',undefined,'lesson-card cs-notes');det.id='cs-notes';if(r.heard||r.dict)det.open=true;det.append(el('summary',`🔗 講快會變（${Math.min(items.length,6)} 個）`));const ul=el('ul',undefined,'cs-list');
+ for(const n of items.slice(0,6)){const li=el('li');const top=el('div',undefined,'cs-top');const ph=el('span',n.phrase,'cs-phrase');ph.lang='en';const so=el('span','→ '+n.sound,'cs-sound');so.lang='en';top.append(ph,so,playBtn(n.phrase,'🔊','normal','mini-btn'));li.append(top,el('p',n.zh,'fine'));ul.append(li);}
+ det.append(ul);host.append(det);}
+const FLUENCY=[60,45,30];
+function stopFluency(){if(fluencyTimer){clearInterval(fluencyTimer);fluencyTimer=null;}}
+function fluencyCard(host,r){const l=r.lesson,f=r.flu||(r.flu={round:0,left:0,running:false});const card=el('div',undefined,'lesson-card fluency');card.id='fluency';
+ card.append(el('h3','③ 講三次，一次快過一次（選做）'),el('p',`用今日啲句子，講你自己嘅版本：${l.goal}`,'fine'),el('p','同一段嘢講三次：60 → 45 → 30 秒。唔使完美，唔好停，講唔到就跳過。','fine'));
+ const dots=el('div',undefined,'quiz-dots');FLUENCY.forEach((s,i)=>dots.append(el('span',`${s}s`,i<f.round?'right':i===f.round&&f.running?'now':'')));card.append(dots);
+ if(f.round>=FLUENCY.length){card.append(el('p','講完三次 ✓ 第三次通常最順，因為你已經用熟啲句子。','quiz-feedback ok'));host.append(card);return;}
+ const clock=el('p',f.running?`${f.left}`:`${FLUENCY[f.round]}`,'fluency-clock');clock.id='fluency-clock';clock.setAttribute('aria-live','off');card.append(clock);
+ const b=button(f.running?'停':`開始第 ${f.round+1} 次（${FLUENCY[f.round]} 秒）`,()=>{if(f.running){stopFluency();f.running=false;f.round++;renderLesson();return;}f.running=true;f.left=FLUENCY[f.round];stopFluency();fluencyTimer=setInterval(()=>{if(lessonRun!==r||!f.running){stopFluency();return;}f.left--;const c=$('fluency-clock');if(c)c.textContent=String(f.left);if(f.left<=0){stopFluency();f.running=false;f.round++;renderLesson();}},1000);renderLesson();},f.running?'secondary full':'primary full');b.id='fluency-go';card.append(b);host.append(card);}
+/* Ear drill: minimal pairs, rotating voices (HVPT-style). Optional, never a gate. */
+function earVoices(){const v=voices(),pref=v.filter(x=>/^en-(CA|US)$/i.test(x.lang)),pool=(pref.length>=2?pref:v);const seen=new Set(),out=[];for(const x of pool){if(seen.has(x.name))continue;seen.add(x.name);out.push(x);if(out.length>=4)break;}return out;}
+function openEar(){earRun={items:D.earRound(10),i:0,resp:[],vi:0};navigate('ear');renderEar();setTimeout(()=>playEar(),250);}
+function playEar(slow){const r=earRun;if(!r||r.i>=r.items.length)return;const vs=earVoices(),v=vs.length?vs[(r.i)%vs.length]:null;speakSequence([{text:r.items[r.i].target,speed:slow?'slow':'normal',voice:v}]);}
+function renderEar(){const r=earRun;if(!r){navigate('home');return;}const host=$('ear-body'),foot=$('ear-foot');host.replaceChildren();foot.replaceChildren();
+ if(r.i>=r.items.length){const right=r.resp.filter(Boolean).length;host.append(el('h2',`${right} / ${r.items.length} 啱`),el('p',right>=8?'耳仔好醒 👍':'多練幾次就會聽到分別，研究顯示聽得清，講都會跟住準啲。','fine'));
+  const bySet={};r.items.forEach((it,k)=>{const s=bySet[it.set]||(bySet[it.set]={n:0,ok:0});s.n++;if(r.resp[k])s.ok++;});const ul=el('ul',undefined,'quiz-summary');for(const [id,s] of Object.entries(bySet)){const ps=D.PAIRS.find(p=>p.id===id);ul.append(el('li',`${ps.zh}：${s.ok}/${s.n}${s.ok<s.n?' · '+ps.hint:''}`));}host.append(ul);
+  const again=button('再練 10 題',openEar,'primary');again.id='ear-again';foot.append(button('返首頁',()=>{earRun=null;navigate('home');},'secondary'),again);foot.hidden=false;return;}
+ const it=r.items[r.i],ps=D.PAIRS.find(p=>p.id===it.set),answered=r.resp.length>r.i;
+ const dots=el('div',undefined,'quiz-dots');r.items.forEach((_,k)=>dots.append(el('span',String(k+1),k<r.resp.length?(r.resp[k]?'right':'wrong'):k===r.i?'now':'')));host.append(dots);
+ host.append(el('p',ps.zh,'tag'),el('h2','你聽到邊個字？'));const row=el('div',undefined,'btn-row');const pb=button('🔊 再聽',()=>playEar(),'secondary');pb.id='ear-play';row.append(pb,button('🐢',()=>playEar(true),'secondary icon-btn'));host.append(row);
+ const opts=el('div',undefined,'ear-options');it.options.forEach((w,k)=>{const b=el('button',w,'quiz-option ear-opt');b.type='button';b.lang='en';b.dataset.k=String(k);if(answered){b.disabled=true;if(k===it.answer)b.classList.add('is-answer');else if(r.pick===k)b.classList.add('is-wrong');}else b.onclick=()=>{r.pick=k;r.resp.push(k===it.answer);renderEar();};opts.append(b);});host.append(opts);
+ if(answered){const ok=r.resp[r.i];host.append(el('p',ok?'✓ 啱':'✗ 係「'+it.target+'」',`quiz-feedback ${ok?'ok':'no'}`),el('p',ps.hint,'fine'));const cmp=el('div',undefined,'btn-row');it.options.forEach(w=>cmp.append(playBtn(w,'🔊 '+w,'normal','secondary')));host.append(cmp);
+  const nx=button(r.i+1>=r.items.length?'睇結果 →':'下一題 →',()=>{r.i++;r.pick=null;if(r.i>=r.items.length){const today=C.dayKey();state.activity[today]=(state.activity[today]||0)+1;save();}renderEar();if(r.i<r.items.length)setTimeout(()=>playEar(),150);},'primary');nx.id='ear-next';foot.append(nx);}
+ else foot.append(el('p','聽完揀一個','fine foot-hint'));foot.hidden=false;}
+function leaveEar(){cancelSpeech();earRun=null;navigate('home');}
+function nearestWord(sent,x,y){let best=null,bd=1e9;for(const w of sent.querySelectorAll('.w'))for(const rc of w.getClientRects()){const dx=Math.max(rc.left-x,0,x-rc.right),dy=Math.max(rc.top-y,0,y-rc.bottom),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=w;}}return bd<=28?best:null;}
+window.__vocabDebug={lesson:()=>lessonRun,chat:()=>chat,reading:()=>readRun,ear:()=>earRun,state:()=>state};
 
 async function init(){network();window.addEventListener('online',network);window.addEventListener('offline',network);
  try{const response=await fetch('./data/words.json');if(!response.ok)throw Error('word bank');const data=await response.json();if(!Array.isArray(data)||!data.length)throw Error('empty bank');builtins=data.map(w=>C.cleanWord(w));}catch(e){tell('未能載入生字庫。第一次開需要網絡，請重新載入。',true);$('start-flash').disabled=true;$('start-spell').disabled=true;return;}
@@ -394,7 +445,7 @@ async function init(){network();window.addEventListener('online',network);window
  try{const raw=localStorage.getItem(STORE);if(raw)state=C.validateState(JSON.parse(raw),bank());}catch(e){tell('讀取本機進度有問題，今次由預設開始。原資料未即時覆寫；如有 JSON 備份可喺設定匯入。',true);}
  for(const cat of [...C.CATEGORIES,'自己收藏']){for(const id of ['category-filter','category-input']){const o=el('option',cat);o.value=cat;$(id).append(o);}}
  {const o=el('option','課程句子');o.value='課程句子';$('category-filter').append(o);}
- $('leave-lesson').onclick=()=>{lessonRun=null;navigate('home');};$('leave-reading').onclick=leaveReading;$('leave-chat').onclick=leaveChat;setupAISettings();
+ $('leave-lesson').onclick=()=>{lessonRun=null;navigate('home');};$('leave-reading').onclick=leaveReading;$('leave-ear').onclick=leaveEar;$('save-plan').onclick=()=>{state.settings.plan=D.cleanPlan($('plan-cue').value);save();tell(state.settings.plan?'已記低你嘅計劃。':'已清除計劃。');};document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{$('plan-cue').value=b.dataset.plan;});$('leave-chat').onclick=leaveChat;setupAISettings();
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='add'&&tab!=='add')resetEditor();navigate(b.dataset.tab);});
  $('start-flash').onclick=()=>startReview('flash');$('start-spell').onclick=()=>startReview('spell');$('restart-review').onclick=()=>startReview(session?.mode||'flash');$('leave-review').onclick=()=>navigate('home');
  $('flashcard').onclick=reveal;$('flashcard').onkeydown=e=>{if(e.target!==$('flashcard'))return;if(['Enter',' '].includes(e.key)){e.preventDefault();reveal();}};

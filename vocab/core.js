@@ -86,6 +86,7 @@ function validateState(input,builtins){
  const limit=input.settings?.newPerDay;if(!Number.isInteger(limit)||limit<1||limit>50)throw Error('每日新字數量錯誤');out.settings.newPerDay=limit;
  if(['normal','slow','slower'].includes(input.settings.speed))out.settings.speed=input.settings.speed;
  if(typeof input.settings.voice==='string')out.settings.voice=input.settings.voice.slice(0,300);
+ if(typeof input.settings.plan==='string'&&input.settings.plan.trim())out.settings.plan=input.settings.plan.replace(/\s+/g,' ').trim().slice(0,60);
  out.course=K.cleanProgress(input.course);return out;
 }
 function parseDictionary(entries,query){
