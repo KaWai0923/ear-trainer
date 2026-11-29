@@ -1,7 +1,7 @@
 /* Everyday English: local-first, no framework, no account, no analytics. */
 'use strict';
 (()=>{
-const P=window.VocabPhonics,C=window.VocabCore,K=window.VocabCourse,A=window.VocabAI,D=window.VocabDrills,$=id=>document.getElementById(id),STORE='everyday-vocab-v1';
+const P=window.VocabPhonics,C=window.VocabCore,K=window.VocabCourse,A=window.VocabAI,D=window.VocabDrills,S=window.VocabSpell,$=id=>document.getElementById(id),STORE='everyday-vocab-v1';
 let builtins=[],state=C.defaultState(),tab='home',session=null,current=null,revealed=false,graded=false,visibleCount=60;
 let noticeTimer,recordTimer,recorder=null,recordStream=null,recordURL='',recordToken=0,dictAudio=null,lookupController=null,editorEpoch=0,dictController=null,dictEpoch=0,dictEntry=null;
 let course=null,courseWords=[],reading=null,lessonRun=null,readRun=null,earRun=null,fluencyTimer=null,chat=null,holdRec=null;
@@ -18,7 +18,7 @@ function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefine
 function button(text,action,cls='secondary'){const b=el('button',text,cls);b.type='button';b.onclick=action;return b;}
 function network(){const off=navigator.onLine===false;$('network').textContent=off?'離線 · 本機儲存':'本機儲存';$('network').classList.toggle('offline',off);document.querySelector('header')?.classList.toggle('is-offline',off);}
 function cleanupAudio(){stopSpeech();stopHold();stopRecognition();recordToken++;clearTimeout(recordTimer);if(recorder&&recorder.state!=='inactive')recorder.stop();recorder=null;if(recordStream)recordStream.getTracks().forEach(t=>t.stop());recordStream=null;if(recordURL)URL.revokeObjectURL(recordURL);recordURL='';$('recording').pause();$('recording').removeAttribute('src');$('recording').hidden=true;$('record').textContent='開始錄音';$('record-status').textContent='';if(dictAudio){dictAudio.pause();dictAudio=null;}cancelSpeech();}
-function navigate(next){if(next!=='review'){cleanupAudio();session=null;current=null;}clearNotice();stopFluency();setFocus(['lesson','chat','reading','ear'].includes(next),next);tab=next;document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==next);const navTab=['lesson','chat','reading','ear'].includes(next)?'home':next==='add'?'library':next;document.querySelectorAll('nav [data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===navTab);if(b.dataset.tab===navTab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(next==='home')renderHome();if(next==='library'){visibleCount=60;renderLibrary();}if(next==='dict')renderDict();if(next==='settings'){$('plan-cue').value=state.settings.plan||'';$('daily-limit').value=state.settings.newPerDay;$('speed-select').value=state.settings.speed;populateVoices();renderAISettings();}window.scrollTo(0,0);}
+function navigate(next){if(next!=='review'){cleanupAudio();session=null;current=null;}clearNotice();stopFluency();blendToken++;setFocus(['lesson','chat','reading','ear','phonics'].includes(next),next);tab=next;document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!==next);const navTab=['lesson','chat','reading','ear','phonics'].includes(next)?'home':next==='add'?'library':next;document.querySelectorAll('nav [data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===navTab);if(b.dataset.tab===navTab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(next==='home')renderHome();if(next==='library'){visibleCount=60;renderLibrary();}if(next==='dict')renderDict();if(next==='settings'){$('plan-cue').value=state.settings.plan||'';$('daily-limit').value=state.settings.newPerDay;$('speed-select').value=state.settings.speed;populateVoices();renderAISettings();}window.scrollTo(0,0);}
 function renderHome(){
  {const hero=document.querySelector('#home .hero');if(hero)hero.hidden=Object.keys(state.cards).length>0||K.passedCount(state.course)>0;}
  renderCourseCard();const s=C.stats(words(),state),q=C.queue(words(),state);$('today-label').textContent=new Intl.DateTimeFormat('zh-Hant-HK',{month:'long',day:'numeric',weekday:'short'}).format(new Date());
@@ -86,7 +86,7 @@ function renderPhonics(w,host,expanded=true){
  host.replaceChildren();host.classList.add('phonics-panel');const p=phonicsFor(w);const title=el('div',undefined,'pronounce-heading');title.append(el('span','HOW TO PRONOUNCE','eyebrow'),el('span',p.source==='curated'?'北美 US / CA':'⚠ 自動估計／自訂','phonics-badge'));host.append(title);
  const line=el('div',undefined,'syllable-line');p.syllables.forEach((s,i)=>{if(i){line.append(el('span',s.before||'·','syllable-divider'));}const b=button(s.text,()=>syllableSequence(w,i),'syllable stress-'+s.stress);b.dataset.syllIndex=String(i);b.lang='en';b.setAttribute('aria-label',`${s.text}，${s.stress===1?'主重音':s.stress===2?'次重音':'非重讀'}，${s.ipa}，聽近似音節示意`);line.append(b);});host.append(line,el('p',w.ipa?`US/CA 參考 ${w.ipa}`:'整詞 IPA 未填寫','phonics-ipa'));
  const controls=el('div',undefined,'pronounce-controls');controls.append(button('▶ 播放',()=>speak(w,state.settings.speed),'primary pronounce-play'),button('🐢 慢',()=>speak(w,'slow')),button('好慢',()=>speak(w,'slower')));const selector=el('select');selector.setAttribute('aria-label','拼讀播放速度');for(const [value,label]of [['normal','正常'],['slow','慢'],['slower','好慢']]){const o=el('option',label);o.value=value;selector.append(o);}selector.value=state.settings.speed;selector.onchange=()=>{state.settings.speed=selector.value;save();$('speed-select').value=selector.value;document.querySelectorAll('.pronounce-controls select').forEach(n=>n.value=selector.value);};controls.append(selector);host.append(controls);
- const more=el('div',undefined,'phonics-actions');more.append(button('逐音節 → 全字',()=>syllableSequence(w)),button('A–Z 逐字母 → 全字',()=>spellOut(w)));host.append(more,el('p','點音節可以聽示意。注意：音節用裝置 TTS 英文近似提示，唔係真人逐節錄音，亦唔支援直接讀 IPA；部分短節可能讀得唔準。以整詞發音同 IPA 為準，唔好將近似拼音當正式拼法。','phonics-caution'));
+ const more=el('div',undefined,'phonics-actions');const spb=button('🔤 自然拼讀拆字',()=>openSpell(w.word),'secondary spell-open');more.append(spb,button('逐音節 → 全字',()=>syllableSequence(w)),button('A–Z 逐字母 → 全字',()=>spellOut(w)));host.append(more,el('p','點音節可以聽示意。注意：音節用裝置 TTS 英文近似提示，唔係真人逐節錄音，亦唔支援直接讀 IPA；部分短節可能讀得唔準。以整詞發音同 IPA 為準，唔好將近似拼音當正式拼法。','phonics-caution'));
  const details=el('details',undefined,'sound-mapping');details.open=expanded;details.append(el('summary','字母組點樣變成聲音？'));
  for(const s of p.syllables){const item=el('div',undefined,'sound-syllable');item.append(el('h3',`${s.text}  /${s.ipa}/ ${s.stress===1?'主重音':s.stress===2?'次重音':'非重讀'}`));for(const g of s.groups){const row=el('div',undefined,'grapheme-row');const label=el('span',`${g.letters} → ${g.ipa?'/'+g.ipa+'/':g.kind==='shared'?'共用音（∅）':'唔獨立讀（∅）'}`,'grapheme-label');if(g.kind!=='sound')label.classList.add('silent-letter');row.append(label,el('p',g.rule));item.append(row);}details.append(item);}details.append(el('p',p.note,'fine'));host.append(details);
  const practice=el('div',undefined,'pronounce-practice');practice.append(button('🎙 練習讀音',()=>beginRecognition(w,practice),'secondary practice-start'),button('錄音比較',()=>recordPractice(w)));practice.append(el('p','練習只比較辨識文字，唔係準確度評分；可能需要網絡、咪權限，音訊可能傳送去瀏覽器供應商。錄音比較則只喺本機。','fine'),el('p','','practice-status'));practice.querySelector('.practice-status').setAttribute('role','status');practice.querySelector('.practice-status').setAttribute('aria-live','polite');if(w.id)host.append(practice);
@@ -150,7 +150,7 @@ function renderDictResult(){
  card.append(el('p',[entry.phonetics.ipa,entry.meanings[0]&&entry.meanings[0].pos].filter(Boolean).join(' · '),'ipa'));
  if(zh&&entry.zhHead)card.append(el('p',entry.zhHead,'dict-meaning'));
  else if(zh&&entry.zhTried&&!entry.zhHead)card.append(el('p','暫時未有中文解釋（翻譯服務可能限額或失敗）。','fine'));
- const audio=el('div',undefined,'audio-buttons');audio.append(button('🔊 聽發音',()=>speakDict(false),'secondary'),button('🐢 慢速',()=>speakDict(true),'secondary'));card.append(audio);
+ const audio=el('div',undefined,'audio-buttons');audio.append(button('🔊 聽發音',()=>speakDict(false),'secondary'),button('🐢 慢速',()=>speakDict(true),'secondary'));const dsp=button('🔤 拆字同規則',()=>openSpell(entry.word),'secondary');dsp.id='dict-spell';audio.append(dsp);card.append(audio);
  const cap=zh?3:4;
  for(const m of entry.meanings){const block=el('div',undefined,'dict-pos');if(m.pos)block.append(el('h3',m.pos));for(const d of m.definitions.slice(0,cap)){const item=el('div',undefined,'dict-def');const en=el('p',d.definition);en.lang='en';item.append(en);if(zh&&d.zh)item.append(el('p',d.zh,'dict-zh-line'));if(d.example){const ex=el('div',undefined,'example');const ep=el('p','“'+d.example+'”');ep.lang='en';ex.append(ep);if(zh&&d.zhExample)ex.append(el('p',d.zhExample));item.append(ex);}block.append(item);}card.append(block);}
  const actions=el('div',undefined,'dict-actions');const saved=alreadySaved(entry.word);const saveBtn=button(saved?'已 save':'Save 生字',saved?()=>{$('search').value=entry.word;$('category-filter').value='';$('source-filter').value='';navigate('library');}:saveDictWord,saved?'secondary':'primary');saveBtn.id='dict-save';if(saved)saveBtn.setAttribute('aria-label','已喺生字簿，去睇呢個字');actions.append(saveBtn);card.append(actions);
@@ -228,7 +228,7 @@ function speakLines(lines,speed,pause=350){return speakSequence(lines.map((text,
 function playBtn(text,label='▶',speed='normal',cls='secondary icon-btn'){const b=button(label,()=>speakTTS(text,speed),cls);b.setAttribute('aria-label',(speed==='normal'?'播放：':'慢速播放：')+text);return b;}
 function dueAll(){const now=Date.now();return words().filter(w=>state.cards[w.id]&&state.cards[w.id].due<=now).sort((a,b)=>(Number(b.id.startsWith('c'))-Number(a.id.startsWith('c')))||state.cards[a.id].due-state.cards[b.id].due);}
 function dueCards(n){return dueAll().slice(0,n);}
-function setFocus(on,view){document.body.classList.toggle('focus-mode',!!on);for(const [id,v] of [['lesson-foot','lesson'],['reading-foot','reading'],['ear-foot','ear']]){const f=$(id);if(!f)continue;if(f.parentElement!==document.body)document.body.append(f);/* fixed footers live on <body> so no animated ancestor traps position:fixed */if(v!==view)f.hidden=true;else if(v==='reading')f.hidden=false;}}
+function setFocus(on,view){document.body.classList.toggle('focus-mode',!!on);for(const [id,v] of [['lesson-foot','lesson'],['reading-foot','reading'],['ear-foot','ear'],['phonics-foot','phonics']]){const f=$(id);if(!f)continue;if(f.parentElement!==document.body)document.body.append(f);/* fixed footers live on <body> so no animated ancestor traps position:fixed */if(v!==view)f.hidden=true;else if(v==='reading')f.hidden=false;}}
 function renderCourseCard(){const host=$('course-card');if(!course){host.hidden=true;return;}host.hidden=false;host.replaceChildren();
  const total=course.lessons.length,cur=K.current(state.course,total),doneToday=K.passedToday(state.course,C.dayKey()),passed=K.passedCount(state.course),s=C.stats(words(),state);
  const top=el('div',undefined,'course-top');top.append(el('span',`Day ${cur===null?total:cur} / ${total} · 約 10 分鐘`,'eyebrow course-eyebrow'),el('span',`${passed}/${total}`,'fine'));host.append(top);
@@ -249,7 +249,8 @@ function renderCourseCard(){const host=$('course-card');if(!course){host.hidden=
   if(!open){const why=el('p',`完成 Day ${l.day-1} 嘅小測先會解鎖。`,'fine lock-why');why.hidden=l.day!==cur+1;li.append(why);}
   ol.append(li);}
  list.append(ol);host.append(list);
- const ear=button('👂 練耳 1 分鐘：分辨 th／v／l／r 等音（選做）',openEar,'secondary full');ear.id='open-ear';host.append(ear);}
+ const ear=button('👂 練耳 1 分鐘：分辨 th／v／l／r 等音（選做）',openEar,'secondary full');ear.id='open-ear';host.append(ear);
+ const nx=S.phonicsNext(state.course.phonics||{},C.dayKey());const phb=button(nx?`🔤 自然拼讀 2 分鐘：${nx.review?'溫 ':''}${nx.lesson.title}（選做）`:'🔤 自然拼讀 12 課完成 ✓ 揀一課再練',()=>openPhonics(nx?.lesson.id),'secondary full');phb.id='open-phonics';host.append(phb);}
 function startLesson(day){if(!course||!K.unlocked(state.course,day))return;const due=dueAll();lessonRun={day,lesson:lessonOf(day),step:0,review:due.slice(0,REVIEW_MAX),moreDue:Math.max(0,due.length-REVIEW_MAX),ri:0,revealed:false,showZh:false,showAnswer:false,quiz:null,resp:[],qi:0,result:null};navigate('lesson');renderLesson();}
 function goStep(n){stopSpeech();lessonRun.step=Math.max(0,Math.min(LSTEPS.length-1,n));renderLesson();window.scrollTo(0,0);}
 function renderLesson(){const r=lessonRun;if(!r){navigate('home');return;}const s=LSTEPS[r.step],host=$('lesson-body'),foot=$('lesson-foot');host.replaceChildren();foot.replaceChildren();
@@ -273,7 +274,7 @@ function stepListen(host,r){const l=r.lesson;host.append(el('h2','聽一段對�
  const box=el('div',undefined,'dialogue');l.dialogue.forEach((d,i)=>{const b=el('button',undefined,'dlg-line '+(d.s==='Y'?'you':'them'));b.type='button';b.dataset.syllIndex=String(i);b.onclick=()=>speakSequence([{text:d.en,speed:'normal',index:i}]);b.append(el('span',(d.s==='Y'?'你':'對方')+' 🔈','dlg-who'));const en=el('span',d.en,'dlg-en');en.lang='en';b.append(en);if(r.showZh)b.append(el('span',d.zh,'dlg-zh'));box.append(b);});host.append(box);csNotesCard(host,r);dictationCard(host,r);}
 function stepChunks(host,r){const added=K.introduce(state.cards,r.lesson,Date.now(),C.dayKey());if(added.length)save();
  host.append(el('h2','今日嘅句子'),el('p','每句聽一次、慢速聽一次，再大聲讀出嚟。呢啲句子已經自動加入你嘅生字卡。','fine'));
- r.lesson.chunks.forEach(c=>{const card=el('div',undefined,'chunk-card');const en=el('strong',c.en);en.lang='en';const row=el('div',undefined,'btn-row');row.append(playBtn(c.en,'▶'),playBtn(c.en,'🐢','slow'));card.append(en,el('span',c.zh,'lesson-zh'),row);host.append(card);});}
+ r.lesson.chunks.forEach(c=>{const card=el('div',undefined,'chunk-card');const en=el('strong',c.en);en.lang='en';const row=el('div',undefined,'btn-row');row.append(playBtn(c.en,'▶'),playBtn(c.en,'🐢','slow'));const sp=button('🔤',()=>openSpell(c.en),'secondary icon-btn spell-open');sp.setAttribute('aria-label','拆字：'+c.en);row.append(sp);card.append(en,el('span',c.zh,'lesson-zh'),row);host.append(card);});}
 function stepGrammar(host,r){const g=r.lesson.grammar;host.append(el('h2',g.title),el('p',g.zh,'lesson-explain'));for(const e of g.ex){const card=el('div',undefined,'chunk-card');const en=el('strong',e.en);en.lang='en';card.append(en,el('span',e.zh,'lesson-zh'));const row=el('div',undefined,'btn-row');row.append(playBtn(e.en,'▶'));card.append(row);host.append(card);}}
 function stepSpeak(host,r){const l=r.lesson;host.append(el('h2','跟讀，然後開口'));
  const sh=el('div',undefined,'lesson-card');sh.append(el('h3','① Shadowing 跟讀'),el('p','撳掣之後，每句慢速讀一次，中間會停幾秒，你即刻跟住讀出聲。唔使完美，重點係節奏同字尾。','fine'));sh.append(button('▶ 開始逐句跟讀',()=>speakSequence(l.chunks.map(c=>({text:c.en,speed:'slow',pause:2600}))),'primary full'));host.append(sh);
@@ -338,7 +339,7 @@ function wordSheet(r){const {word,sent}=r.picked,rd=r.rd,info=lookupLocal(word,r
  const row=el('div',undefined,'btn-row');const save1=lowerWord(word,sent,rd);
  if(alreadySaved(save1)){const b=button('已喺生字簿 ✓',()=>{},'secondary');b.disabled=true;row.append(b);}
  else if(info){const b=button('＋ 加入生字卡',()=>saveReadWord(save1,info.meaning,rd.sentences[sent]),'primary');b.id='save-read-word';row.append(b);}
- const d=button('去字典查',()=>{const q=save1;readRun.picked=null;navigate('dict');$('dict-query').value=q;lookupDict();},'secondary');d.id='read-dict';row.append(d);sheet.append(row);return sheet;}
+ const sp=button('🔤 拆字',()=>openSpell(word),'secondary');sp.id='read-spell';row.append(sp);const d=button('去字典查',()=>{const q=save1;readRun.picked=null;navigate('dict');$('dict-query').value=q;lookupDict();},'secondary');d.id='read-dict';row.append(d);sheet.append(row);return sheet;}
 function lowerWord(word,sent,rd){const first=rd.sentences[sent].en.trim().startsWith(word);return /^[A-Z][a-z]/.test(word)&&!first?word:word.toLowerCase().replace(/’/g,"'");}
 function saveReadWord(word,meaning,sentence){if(alreadySaved(word)){tell('呢個字已經喺生字簿。');renderReading();return;}if(state.own.length>=5000){tell('自加字上限係 5,000 個。','warn');return;}
  let w;try{w=C.cleanWord({id:'u'+(window.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)),word,meaning:String(meaning).slice(0,500),pos:'',example:sentence.en.slice(0,1000),translation:sentence.zh.slice(0,1000),category:'自己收藏'},true);}catch(e){tell(e.message,'warn');return;}
@@ -397,7 +398,7 @@ function recallCard(card,w,r){const isCourse=w.id.startsWith('c');card.append(el
  const rc=r.recall,ok=rc.result==='exact',close=rc.result==='close';
  card.append(el('p',ok?'✓ 完全啱！':close?'差少少 ✓ 照計記得（有啲難）':rc.result==='skip'?'冇問題，記住佢，等陣會再出。':'未啱，睇吓正確講法：','quiz-feedback '+(ok||close?'ok':'no')));
  const ans=el('p',w.word,'lesson-en strong');ans.lang='en';card.append(ans);if(rc.typed&&!ok){const y=el('p','你打：'+rc.typed,'fine');card.append(y);}
- const row=el('div',undefined,'btn-row');row.append(playBtn(w.word,'🔊'),playBtn(w.word,'🐢','slow'));card.append(row);
+ const row=el('div',undefined,'btn-row');row.append(playBtn(w.word,'🔊'),playBtn(w.word,'🐢','slow'),button('🔤',()=>openSpell(w.word),'secondary icon-btn spell-open'));card.append(row);
  const g=el('div',undefined,'grade-row');const apply=grade=>{state.cards[w.id]=C.schedule(state.cards[w.id],grade);const d=C.dayKey();state.activity[d]=(state.activity[d]||0)+1;save();r.ri++;r.revealed=false;r.recall=null;renderLesson();};
  const nb=button('下一張 →',()=>apply(rc.grade),'primary');nb.id='recall-next';g.append(nb);if(!ok&&rc.result!=='skip')g.append(button('其實我識（記得）',()=>apply('good'),'secondary'));card.append(g);
  speakTTS(w.word,'normal');}
@@ -436,7 +437,82 @@ function renderEar(){const r=earRun;if(!r){navigate('home');return;}const host=$
  else foot.append(el('p','聽完揀一個','fine foot-hint'));foot.hidden=false;}
 function leaveEar(){cancelSpeech();earRun=null;navigate('home');}
 function nearestWord(sent,x,y){let best=null,bd=1e9;for(const w of sent.querySelectorAll('.w'))for(const rc of w.getClientRects()){const dx=Math.max(rc.left-x,0,x-rc.right),dy=Math.max(rc.top-y,0,y-rc.bottom),d=Math.hypot(dx,dy);if(d<bd){bd=d;best=w;}}return bd<=28?best:null;}
-window.__vocabDebug={lesson:()=>lessonRun,chat:()=>chat,reading:()=>readRun,ear:()=>earRun,state:()=>state};
+/* ===== v1.6: phonics breakdown for any word + 12-lesson phonics track ===== */
+let pronMap=null,pronLoading=null,pronRev=null,spellState=null,phRun=null,blendToken=0;
+function loadPron(){if(pronMap)return Promise.resolve(pronMap);if(!pronLoading)pronLoading=fetch('./data/pron.txt').then(r=>{if(!r.ok)throw Error('pron');return r.text();}).then(t=>{pronMap=S.parsePron(t);return pronMap;}).catch(e=>{pronLoading=null;throw e;});return pronLoading;}
+/* Real word with exactly these sounds (stress ignored) → much more reliable for TTS than a made-up respelling. */
+function syllableSay(s){if(!pronRev){pronRev=new Map();for(const [w,ph] of pronMap){if(w.length<2)continue;const k=ph.replace(/[012]/g,'');const old=pronRev.get(k);if(!old||w.length<old.length)pronRev.set(k,w);}}const k=s.ph.map(p=>p.p).join(' ');return pronRev.get(k)||s.cue||s.text;}
+function spellWords(text){return [...new Set((String(text||'').match(/[A-Za-z]+(?:['’][A-Za-z]+)?/g)||[]))];}
+const STOP=new Set(['a','an','the','to','of','i','is','it','in','on','at','and','or','for','my','me','you','your','be','do']);
+async function openSpell(text,pick){const words=spellWords(text);if(!words.length)return;const sel=pick&&words.includes(pick)?pick:(words.find(w=>!STOP.has(w.toLowerCase().split(/['’]/)[0])&&w.length>2)||words[0]);spellState={words,sel,detail:null};
+ const d=$('spell-dialog');$('spell-content').replaceChildren(el('p','載入讀音字典…','fine'));if(!d.open)d.showModal();
+ try{await loadPron();}catch(e){$('spell-content').replaceChildren(el('p','讀音字典載入唔到。開過一次有網嘅 app 之後就可以離線用。','chat-error'));return;}renderSpell();}
+function closeSpell(){blendToken++;cancelSpeech();spellState=null;const d=$('spell-dialog');if(d.open)d.close();}
+function analyzeWord(word){const base=word.split(/['’]/)[0],an=S.analyze(base,pronMap);if(an&&word!==base)an.contraction=word.slice(base.length);return an;}
+function tilesFor(an,prefix,onTap){const box=el('div',undefined,'spell-tiles');box.lang='en';an.syllables.forEach((s,k)=>{const g=el('span',undefined,'spell-syl'+(s.stress===1?' strong':'')+(s.schwa?' weak':''));g.dataset.syllIndex=prefix+k;
+  s.chunks.forEach(c=>{const ci=an.chunks.indexOf(c);const b=el('button',undefined,'spell-tile'+(c.ph.length?'':' silent')+(c.irregular||c.unk?' odd':'')+(c.rule&&!['silent','uncertain'].includes(c.rule)?' ruled':''));b.type='button';b.dataset.ci=String(ci);
+   b.append(el('span',c.letters,'t-letters'),el('span',c.ph.length?'/'+S.ipaOf(c.ph)+'/':c.shared?'＝':'∅','t-ipa'));b.setAttribute('aria-label',`${c.letters}：${c.ph.length?'/'+S.ipaOf(c.ph)+'/':'唔發音'}`);if(onTap)b.onclick=()=>onTap(c,ci);g.append(b);});box.append(g);});return box;}
+function sayChunk(c){if(!c.ph.length){speakTTS(spellState?.sel||c.letters,'slow');return;}if(c.ph.length===1){const s=S.SOUNDS[S.soundKey(c.ph[0])];if(s){speakSequence([{text:s[1],speed:'slow'}]);return;}}const lab=S.optionLabel(c.ph.map(p=>p.p).join(' '));speakSequence([{text:lab.anchor||c.letters,speed:'slow'}]);}
+function chunkInfo(c){if(!c.ph.length)return {ipa:c.shared?'同前一個字母一齊讀':'唔發音',anchor:'',hint:c.shared?'雙寫字母只讀一次。':'呢個字母喺呢個字唔讀。'};if(c.ph.length===1){const s=S.SOUNDS[S.soundKey(c.ph[0])];return {ipa:'/'+s[0]+'/',anchor:s[1],hint:s[2]};}const parts=c.ph.map(p=>S.SOUNDS[S.soundKey(p)]);return {ipa:'/'+S.ipaOf(c.ph)+'/',anchor:S.optionLabel(c.ph.map(p=>p.p).join(' ')).anchor,hint:parts.map(x=>x[0]+'：'+x[2]).join('；')};}
+/* Blend: tiles light up in order (visual), then each syllable slow, then the whole word slow → normal. */
+async function blend(an,root,prefix){const my=++blendToken;const tiles=[...root.querySelectorAll('.spell-tile')];tiles.forEach(t=>t.classList.remove('lit'));
+ for(const t of tiles){if(my!==blendToken)return;t.classList.add('lit');await new Promise(r=>setTimeout(r,320));}
+ if(my!==blendToken)return;const steps=[];if(an.syllables.length>1)an.syllables.forEach((s,k)=>steps.push({text:syllableSay(s),speed:'slow',pause:180,index:prefix+k}));steps.push({text:an.word,speed:'slow',pause:350,index:prefix+'w'},{text:an.word,speed:'normal',index:prefix+'w'});
+ await speakSequence(steps);if(my===blendToken)tiles.forEach(t=>t.classList.remove('lit'));}
+function renderSpell(){const st=spellState;if(!st)return;const host=$('spell-content');host.replaceChildren();
+ if(st.words.length>1){const chips=el('div',undefined,'spell-chips');for(const w of st.words){const b=button(w,()=>{st.sel=w;st.detail=null;renderSpell();},'chip'+(w===st.sel?' active':''));b.lang='en';b.setAttribute('aria-pressed',String(w===st.sel));chips.append(b);}host.append(chips);}
+ const an=analyzeWord(st.sel);const head=el('div',undefined,'spell-head');const h=el('h2',st.sel);h.lang='en';h.dataset.syllIndex='spw';head.append(h);host.append(head);
+ if(!an||an.source==='none'||!an.syllables.length){host.append(el('p','讀音字典未有呢個字（可能係人名、縮寫或者好少用嘅字），唔會亂估拆法。','fine'));const row=el('div',undefined,'btn-row');row.append(playBtn(st.sel,'🔊'),playBtn(st.sel,'🐢','slow'));host.append(row);return;}
+ host.append(el('p',`/${an.ipa}/ · ${an.syllables.length} 個音節`+(an.variant?' · 用美式串法查讀音':''),'phonics-ipa'));
+ if(an.irregular)host.append(el('p','⚠ 例外字：有部份唔跟一般規則，要直接記住佢點讀。','spell-flag'));if(an.uncertain)host.append(el('p','⚠ 有部份字母對唔到字典讀音（標咗橙色），請以成個字嘅讀音為準。','spell-flag'));
+ if(an.contraction)host.append(el('p',`「${an.contraction}」係縮寫（例如 's = is／has，'m = am），讀得好輕。`,'fine'));
+ host.append(el('p','撳任何一格聽個音（用一個例字示範），粗體係重音音節。','fine'));
+ const tiles=tilesFor(an,'sp',(c,ci)=>{st.detail=ci;renderSpell();sayChunk(c);});host.append(tiles);
+ if(st.detail!=null){const c=an.chunks[st.detail];if(c){tiles.querySelector(`[data-ci="${st.detail}"]`)?.classList.add('picked');const info=chunkInfo(c),box=el('div',undefined,'spell-detail');box.id='spell-detail';const t=el('strong',`${c.letters} → ${info.ipa}`);box.append(t);if(info.anchor){const a=el('p',`好似 ${info.anchor} 入面嘅音`,'fine');a.lang='en';box.append(a);}box.append(el('p',info.hint));const r=c.rule&&S.RULES[c.rule];if(r)box.append(el('p','規則：'+r[0]+' — '+r[1],'fine'));if(c.irregular)box.append(el('p','呢個讀法較少見（例外）。','spell-flag'));host.append(box);}}
+ const ctr=el('div',undefined,'btn-row');const bl=button('▶ 拼埋一齊',()=>blend(an,tiles,'sp'),'primary');bl.id='spell-blend';ctr.append(bl,playBtn(st.sel,'🔊'),playBtn(st.sel,'🐢','slow'));host.append(ctr);
+ const types=el('p',an.syllables.map(s=>`${s.text}：${S.TYPE_ZH[s.type]||s.type}${s.stress===1?'（重）':s.schwa?'（弱讀 ə）':''}`).join(' · '),'fine spell-types');types.lang='en';host.append(types);
+ const rules=an.rules.filter(r=>S.RULES[r]);if(rules.length){const ul=el('ul',undefined,'spell-rules');ul.id='spell-rules';for(const r of rules){const li=el('li');li.append(el('strong',S.RULES[r][0]),el('span',' — '+S.RULES[r][1]));ul.append(li);}host.append(el('h3','用到嘅規則'),ul);}
+ host.append(el('p','讀音：CMU Pronouncing Dictionary（美式，同加拿大好接近；有兩個讀法嘅只顯示一個）。單獨音素用例字示範，因為手機發音讀唔到單獨嘅音。','phonics-caution'));}
+/* Phonics track */
+function phProg(){return state.course.phonics||(state.course.phonics={});}
+function openPhonics(id){const pick=id?S.TRACK.find(l=>l.id===id):S.phonicsNext(phProg(),C.dayKey())?.lesson||S.TRACK[0];phRun={lesson:pick,step:0,qi:0,resp:[],pick:null,done:false};loadPron().then(()=>{navigate('phonics');renderPhonicsLesson();}).catch(()=>tell('讀音字典載入唔到，請連網再試。','warn'));}
+function leavePhonics(){blendToken++;cancelSpeech();phRun=null;navigate('home');}
+const PH_STEPS=['規則','例字','拼讀','小測'];
+function renderPhonicsLesson(){const r=phRun;if(!r){navigate('home');return;}const l=r.lesson,host=$('phonics-body'),foot=$('phonics-foot');host.replaceChildren();foot.replaceChildren();
+ const idx=S.TRACK.indexOf(l);host.append(el('p',`自然拼讀 ${idx+1} / ${S.TRACK.length} · 約 2–3 分鐘 · 選做`,'eyebrow'));const h=el('h2',l.title);host.append(h);
+ const bar=el('div',undefined,'lesson-steps ph-steps');PH_STEPS.forEach((_,k)=>bar.append(el('span',undefined,k<r.step||r.done?'done':k===r.step?'now':'')));host.append(bar);
+ const next=(label,fn)=>{const b=button(label,fn,'primary');b.id='ph-next';foot.append(b);};
+ if(r.done){phResult(host,foot);foot.hidden=false;return;}
+ if(r.step===0){host.append(el('p',l.zh,'lesson-explain'));const grid=el('div',undefined,'ph-focus');const seen=new Set();
+  for(const w of l.words){const an=S.analyze(w,pronMap);if(!an)continue;for(const c of an.chunks){if(!l.focus.includes(c.letters)||!c.ph.length)continue;const k=c.letters+':'+c.ph.map(p=>p.p).join(' ');if(seen.has(k))continue;seen.add(k);const info=chunkInfo(c);const b=el('button',undefined,'ph-sound');b.type='button';b.append(el('span',c.letters,'t-letters'),el('span',info.ipa,'t-ipa'),el('span','好似 '+w,'fine'));b.lang='en';b.onclick=()=>speakSequence([{text:w,speed:'slow'}]);grid.append(b);if(seen.size>=6)break;}if(seen.size>=6)break;}
+  host.append(grid,el('p','撳每格聽例字。手機讀唔到單獨嘅音，所以用例字示範；留意個字入面嗰部份。','fine'));next('下一步 →',()=>{r.step=1;renderPhonicsLesson();});}
+ else if(r.step===1){host.append(el('p','每個字已經拆好。撳 🔤 睇詳細，撳一格聽嗰個音。','fine'));for(const w of l.words){const an=S.analyze(w,pronMap);if(!an||!an.syllables.length)continue;const row=el('div',undefined,'ph-word');row.append(tilesFor(an,'pw'+w+'-',c=>sayChunk(c)));const btns=el('div',undefined,'btn-row');btns.append(playBtn(w,'🔊'),button('🔤',()=>openSpell(w),'secondary icon-btn'));btns.lastChild.setAttribute('aria-label','拆字：'+w);row.append(btns);host.append(row);}
+  next('下一步 →',()=>{r.step=2;renderPhonicsLesson();});}
+ else if(r.step===2){host.append(el('p','連住讀：先睇字母組逐個亮起，再聽音節，最後慢速同正常速讀成個字。','fine'));
+  l.words.slice(0,3).forEach((w,k)=>{const an=S.analyze(w,pronMap);if(!an)return;const row=el('div',undefined,'ph-word');const word=el('strong',w,'ph-blend-word');word.lang='en';word.dataset.syllIndex='pb'+k+'w';const tiles=tilesFor(an,'pb'+k,c=>sayChunk(c));row.append(word,tiles);const b=button('▶ 拼埋一齊',()=>blend(an,tiles,'pb'+k),'secondary');b.className='secondary ph-blend';row.append(b);host.append(row);});
+  if(l.pairs&&l.pairs.length){host.append(el('h3','對比聽'));const pr=el('div',undefined,'ph-pairs');for(const [a,b] of l.pairs){const row=el('div',undefined,'btn-row');row.append(playBtn(a,'🔊 '+a,'normal','secondary'),el('span','↔','fine'),playBtn(b,'🔊 '+b,'normal','secondary'));pr.append(row);}host.append(pr);}
+  next('去小測 →',()=>{r.step=3;r.qi=0;r.resp=[];r.pick=null;renderPhonicsLesson();});}
+ else phQuiz(host,foot,next);
+ foot.hidden=false;}
+function phItem(c){const an=S.analyze(c.word,pronMap);if(c.type==='stress'){const opts=an.syllables.map(s=>s.text);return {...c,an,labels:opts,answer:an.syllables.findIndex(s=>s.stress===1)};}
+ const order=c._order||(c._order=K.shuffle([0,1,2],Math.random));const labels=order.map(k=>c.options[k]);return {...c,an,labels,answer:order.indexOf(0)};}
+function phQuiz(host,foot,next){const r=phRun,l=r.lesson,c=phItem(l.check[r.qi]),answered=r.resp.length>r.qi;
+ const dots=el('div',undefined,'quiz-dots');l.check.forEach((_,k)=>dots.append(el('span',String(k+1),k<r.resp.length?(r.resp[k]?'right':'wrong'):k===r.qi?'now':'')));host.append(dots);
+ const q=el('div',undefined,'quiz-item');q.id='ph-item';
+ if(c.type==='sound'){const p=el('p',undefined,'quiz-q');p.append('「');const w=el('span',undefined,'ph-qword');w.lang='en';const i=c.word.indexOf(c.letters);w.append(c.word.slice(0,i),el('mark',c.letters),c.word.slice(i+c.letters.length));p.append(w,`」入面嘅 ${c.letters} 讀咩音？`);q.append(p);}
+ else if(c.type==='spell')q.append(el('p','聽個字，揀正確串法：','quiz-q'));else q.append(el('p',`「${c.word}」邊個音節讀最重？`,'quiz-q'));
+ const pl=button('🔊 聽個字',()=>speakTTS(c.word,'normal'),'secondary');pl.id='ph-play';q.append(pl);
+ const opts=el('div',undefined,'quiz-options');c.labels.forEach((lab,k)=>{let text=lab;if(c.type==='sound'){const o=S.optionLabel(lab);text=`/${o.ipa}/ 好似 ${o.anchor}`;}const b=el('button',text,'quiz-option ph-opt');b.type='button';b.lang='en';b.dataset.k=String(k);
+  if(answered){b.disabled=true;if(k===c.answer)b.classList.add('is-answer');else if(r.pick===k)b.classList.add('is-wrong');}else b.onclick=()=>{r.pick=k;r.resp.push(k===c.answer);renderPhonicsLesson();};opts.append(b);});q.append(opts);
+ if(answered){const ok=r.resp[r.qi];q.append(el('p',ok?'✓ 啱':'✗ 再睇吓：','quiz-feedback '+(ok?'ok':'no')));if(c.an&&c.an.syllables.length){q.append(tilesFor(c.an,'pq',ch=>sayChunk(ch)));}}
+ host.append(q);
+ if(answered)next(r.qi+1>=l.check.length?'睇結果 →':'下一題 →',()=>{r.qi++;r.pick=null;if(r.qi>=l.check.length){const sc=r.resp.filter(Boolean).length;state.course.phonics=S.phonicsRecord(phProg(),l.id,sc,l.check.length,C.dayKey());const d=C.dayKey();state.activity[d]=(state.activity[d]||0)+1;save();r.done=true;}renderPhonicsLesson();});
+ else if(!foot.childElementCount)foot.append(el('p','揀一個答案','fine foot-hint'));
+ if(c.type==='spell'&&!answered&&!r.autoplayed?.[r.qi]){(r.autoplayed||(r.autoplayed={}))[r.qi]=true;setTimeout(()=>speakTTS(c.word,'normal'),200);}}
+function phResult(host,foot){const r=phRun,l=r.lesson,sc=r.resp.filter(Boolean).length,total=l.check.length;host.append(el('p',`${sc} / ${total} 啱`,'quiz-score'),el('p',sc>=3?'好嘢！呢課會喺 1、3、7、21 日後提你溫。':'冇問題，聽日會再提你溫呢課。拼讀唔擋你嘅每日課堂。','fine'));
+ const list=el('details',undefined,'lesson-card ph-list');list.append(el('summary','所有拼讀課'));const ol=el('ol');const prog=phProg();for(const x of S.TRACK){const li=el('li');const b=button(`${prog[x.id]?'✓ ':''}${x.title}`,()=>openPhonics(x.id),'text-button');b.dataset.ph=x.id;li.append(b);ol.append(li);}list.append(ol);host.append(list);
+ const nx=S.phonicsNext(prog,C.dayKey());foot.append(button('返首頁',leavePhonics,'secondary'));if(nx&&nx.lesson.id!==l.id&&!nx.review){const b=button(`下一課 →`,()=>openPhonics(nx.lesson.id),'primary');b.id='ph-nextlesson';foot.append(b);}}
+window.__vocabDebug={lesson:()=>lessonRun,chat:()=>chat,reading:()=>readRun,ear:()=>earRun,phonics:()=>phRun,spell:()=>spellState,state:()=>state};
 
 async function init(){network();window.addEventListener('online',network);window.addEventListener('offline',network);
  try{const response=await fetch('./data/words.json');if(!response.ok)throw Error('word bank');const data=await response.json();if(!Array.isArray(data)||!data.length)throw Error('empty bank');builtins=data.map(w=>C.cleanWord(w));}catch(e){tell('未能載入生字庫。第一次開需要網絡，請重新載入。',true);$('start-flash').disabled=true;$('start-spell').disabled=true;return;}
@@ -445,7 +521,7 @@ async function init(){network();window.addEventListener('online',network);window
  try{const raw=localStorage.getItem(STORE);if(raw)state=C.validateState(JSON.parse(raw),bank());}catch(e){tell('讀取本機進度有問題，今次由預設開始。原資料未即時覆寫；如有 JSON 備份可喺設定匯入。',true);}
  for(const cat of [...C.CATEGORIES,'自己收藏']){for(const id of ['category-filter','category-input']){const o=el('option',cat);o.value=cat;$(id).append(o);}}
  {const o=el('option','課程句子');o.value='課程句子';$('category-filter').append(o);}
- $('leave-lesson').onclick=()=>{lessonRun=null;navigate('home');};$('leave-reading').onclick=leaveReading;$('leave-ear').onclick=leaveEar;$('save-plan').onclick=()=>{state.settings.plan=D.cleanPlan($('plan-cue').value);save();tell(state.settings.plan?'已記低你嘅計劃。':'已清除計劃。');};document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{$('plan-cue').value=b.dataset.plan;});$('leave-chat').onclick=leaveChat;setupAISettings();
+ $('leave-lesson').onclick=()=>{lessonRun=null;navigate('home');};$('leave-reading').onclick=leaveReading;$('leave-ear').onclick=leaveEar;$('leave-phonics').onclick=leavePhonics;$('close-spell').onclick=closeSpell;$('spell-dialog').addEventListener('close',()=>{blendToken++;spellState=null;});$('spell-dialog').addEventListener('click',e=>{if(e.target===$('spell-dialog'))closeSpell();});$('save-plan').onclick=()=>{state.settings.plan=D.cleanPlan($('plan-cue').value);save();tell(state.settings.plan?'已記低你嘅計劃。':'已清除計劃。');};document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{$('plan-cue').value=b.dataset.plan;});$('leave-chat').onclick=leaveChat;setupAISettings();
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='add'&&tab!=='add')resetEditor();navigate(b.dataset.tab);});
  $('start-flash').onclick=()=>startReview('flash');$('start-spell').onclick=()=>startReview('spell');$('restart-review').onclick=()=>startReview(session?.mode||'flash');$('leave-review').onclick=()=>navigate('home');
  $('flashcard').onclick=reveal;$('flashcard').onkeydown=e=>{if(e.target!==$('flashcard'))return;if(['Enter',' '].includes(e.key)){e.preventDefault();reveal();}};
