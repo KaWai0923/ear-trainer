@@ -16,6 +16,7 @@ function rolePrompt(lesson){return `You are role-playing as ${lesson.role.ai} in
 Rules:
 - Stay in character the whole time. Speak natural, friendly Canadian English with simple words.
 - Keep every reply short: 1-2 sentences, under 30 words. End with something he can answer, unless the conversation is finished.
+- Move the conversation forward. Never ask again for something he already answered; if he gave the information, react to it and go to the next step. When the task is done, wrap up politely in one sentence.
 - Do not correct his English during the role play. If you don't understand, ask naturally (for example "Sorry, did you mean...?").
 - Where it fits, use phrases from today's lesson: ${lesson.chunks.map(c=>`"${c.en}"`).join(', ')}.
 - Never ask for real passwords, PINs or full card numbers. Plain text only: no lists, no emojis, no stage directions.`;}
@@ -40,7 +41,8 @@ async function complete(cfg,messages,opts={}){
  const data=await r.json();const text=data?.choices?.[0]?.message?.content;if(typeof text!=='string'||!text.trim())throw new AIError('empty','AI 冇回覆內容，請再試。');
  return text.replace(/<think>[\s\S]*?<\/think>/g,'').trim();}
 function errorText(e){const k=e&&e.kind;return k==='nokey'?'未設定 AI key，可以去「設定 → AI 對話練習」貼上。':k==='auth'?'API key 用唔到（可能貼錯或者已失效），請去設定檢查。':k==='limit'?'已到供應商嘅免費／用量上限，請等一陣或者聽日再試。':k==='network'?'連唔到 AI 服務，請檢查網絡。':k==='request'?'供應商唔接受呢個請求，可能模型名稱唔啱：'+(e.message||'').slice(0,120):k==='abort'?'已取消。':'AI 服務暫時有問題，請稍後再試。';}
-function parseCoach(text){const s=String(text||'');const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)return [];
- try{const j=JSON.parse(s.slice(a,b+1));const list=Array.isArray(j.notes)?j.notes:[];return list.filter(n=>n&&typeof n.better==='string'&&n.better.trim()).slice(0,2).map(n=>({you:typeof n.you==='string'?n.you.trim().slice(0,300):'',better:n.better.trim().slice(0,200),zh:typeof n.zh==='string'?n.zh.trim().slice(0,200):''}));}catch(e){return [];}}
+/* Returns null when the reply is not usable JSON, so the UI never shows praise for a parse failure. */
+function parseCoach(text){const s=String(text||'');const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)return null;
+ try{const j=JSON.parse(s.slice(a,b+1));const list=Array.isArray(j.notes)?j.notes:[];return list.filter(n=>n&&typeof n.better==='string'&&n.better.trim()).slice(0,2).map(n=>({you:typeof n.you==='string'?n.you.trim().slice(0,300):'',better:n.better.trim().slice(0,200),zh:typeof n.zh==='string'?n.zh.trim().slice(0,200):''}));}catch(e){return null;}}
 return {STORE,PROVIDERS,AIError,loadConfig,saveConfig,clearConfig,modelOf,rolePrompt,coachPrompt,transcript,history,complete,errorText,parseCoach};
 });

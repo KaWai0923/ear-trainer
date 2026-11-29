@@ -2,10 +2,11 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.VocabCourse=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const DAY=86400000,PASS=0.8,DATE=/^\d{4}-\d{2}-\d{2}$/;
-function defaultProgress(){return {passed:{},attempts:{}};}
+function defaultProgress(){return {passed:{},attempts:{},read:{}};}
 /* Lenient on purpose: bad entries are dropped, never thrown, so old/odd saves still load. */
 function cleanProgress(p){const out=defaultProgress();if(!p||typeof p!=='object'||Array.isArray(p))return out;
- const passed=p.passed&&typeof p.passed==='object'?p.passed:{},attempts=p.attempts&&typeof p.attempts==='object'?p.attempts:{};
+ const passed=p.passed&&typeof p.passed==='object'?p.passed:{},attempts=p.attempts&&typeof p.attempts==='object'?p.attempts:{},read=p.read&&typeof p.read==='object'&&!Array.isArray(p.read)?p.read:{};
+ for(const [k,v]of Object.entries(read)){const d=Number(k);if(Number.isInteger(d)&&d>=1&&d<=365&&typeof v==='string'&&DATE.test(v))out.read[d]=v;}
  for(const [k,v]of Object.entries(passed)){const d=Number(k);if(!Number.isInteger(d)||d<1||d>365||!v||typeof v!=='object')continue;if(!DATE.test(v.date)||!Number.isInteger(v.score)||!Number.isInteger(v.total)||v.total<1||v.score<0||v.score>v.total)continue;out.passed[d]={date:v.date,score:v.score,total:v.total};}
  for(const [k,v]of Object.entries(attempts)){const d=Number(k);if(Number.isInteger(d)&&d>=1&&d<=365&&Number.isSafeInteger(v)&&v>=0)out.attempts[d]=v;}
  return out;}
