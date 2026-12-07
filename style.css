@@ -98,7 +98,7 @@ body>header{background:var(--surface)}.sunny-list{top:125px}
 [hidden]{display:none!important}#trainingRoot{min-width:0}.learning-summary{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.learning-summary select{min-height:44px}#dailyProgress{width:100%;height:16px;accent-color:var(--accent)}#reviewQueue{display:flex;flex-wrap:wrap;gap:8px}.editor-credit,#learningConfidence,#pcmBudget{font-size:13px;color:var(--text-secondary);line-height:1.7}.channel-card small,.graph-key,.channel-section-head h3,.section-power{font-size:12px}.gate-led,.clip-led{color:var(--text-secondary)}.gate-led{color:var(--success)}#audioOfflineTools details{border-top:1px solid var(--border);padding:12px 0;margin-top:12px}#audioOfflineTools summary{min-height:44px;cursor:pointer;font-weight:700}#audioOfflineTools p{line-height:1.8;font-size:13px}button:disabled{opacity:.65;cursor:not-allowed}.app-view-tabs [role=tab][aria-selected=true]{border-width:2px;border-color:var(--accent)}.app-view-tabs [role=tab]{min-height:44px}.check input{min-width:20px;min-height:20px}#status{color:var(--text)}.rotary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(max-width:700px){.learning-summary>*{width:100%}.learning-summary button{min-height:44px}#reviewQueue button{width:100%}}
-.skip-link{position:fixed;top:-100px;left:12px;z-index:99;background:var(--accent-soft);color:var(--accent-text);padding:12px;border-radius:6px}.skip-link:focus{top:8px}
+.skip-link{position:fixed;top:-100px;left:12px;z-index:99;background:var(--accent-soft);color:var(--accent-text);padding:12px;border-radius:6px;transition:none}.skip-link:focus{top:-100px}.skip-link:focus-visible{top:8px}
 #quickResume{min-height:44px;padding:8px;font-size:12px;color:var(--warning-text);border-color:var(--warning)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 /* v1.8 Moss original learning UI, separate from Sunny. */
@@ -372,13 +372,15 @@ body>header{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-ite
 .theme-switch button[aria-pressed=true]{background:var(--bg);border-color:var(--border);color:var(--accent-text)}
 .theme-switch svg{display:block;width:16px;height:16px}
 @media(max-width:650px){
-  body>header{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"eyebrow theme" "title stop";row-gap:var(--space-2)}
+  body>header{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"eyebrow theme theme" "title home stop";row-gap:var(--space-2);column-gap:var(--space-2)}
   body>header>div:first-child{display:contents}
   body>header small{grid-area:eyebrow;align-self:center}
   body>header h1{grid-area:title;align-self:center;margin:0}
   .theme-switch{grid-area:theme;justify-self:end}
+  .home-btn{grid-area:home;justify-self:end;padding:8px 10px;font-size:13px}
   #stop{grid-area:stop;padding:10px 12px;font-size:14px}
   body>header h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.home-view>header{grid-template-areas:"eyebrow theme theme" "title title stop"}
 }
 
 /* ───────────── v1.9.3 QA fixes (E-01…E-04) ───────────── */
@@ -400,7 +402,96 @@ label.check{align-items:center}
 /* v1.9.3 regression fixes (O-01, Explore ON) */
 .section-power{min-width:var(--tap);min-height:var(--tap)}
 @media(max-width:380px){
-  body>header h1{white-space:nowrap;overflow:visible;text-overflow:clip;line-height:1.2;font-size:17px}
+  body>header{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"eyebrow eyebrow theme" "title home stop"}
+  body.home-view>header{grid-template-areas:"eyebrow eyebrow theme" "title title stop"}
+  body>header h1{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2;font-size:17px}
   body>header h1 span{display:block}
-  body>header small{font-size:10px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  body>header small{font-size:10px;letter-spacing:.03em;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;min-width:0;max-width:none;width:auto;overflow-wrap:anywhere}
 }
+
+/* ───────────── v1.10.1 home grid + EQ Lab + Solo + eyebrow ───────────── */
+.home-btn{min-width:var(--tap);min-height:var(--tap);padding:8px 12px;font-size:14px}
+body.home-view .app-view-tabs,
+body.home-view #entryGuide,
+body.home-view .quick-transport,
+body.home-view #trainingRoot,
+body.home-view #teachingRoot,
+body.home-view #exploreRoot,
+body.home-view #sunnyRoot,
+body.home-view #startingRoot,
+body.home-view #eqLabRoot,
+body.home-view #attributions,
+body.home-view #backupControls,
+body.home-view #learningDashboard,
+body.home-view #audioOfflineTools,
+body.home-view > main > .safety,
+body.home-view footer{display:none!important}
+body.home-view #homeRoot{display:block}
+#homeRoot{margin:var(--space-3) 0 var(--space-5)}
+.home-hero{margin-bottom:var(--space-4)}
+.home-kicker{margin:0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary)}
+.home-hero h2{margin:.2rem 0;font-size:1.55rem}
+.home-lead{margin:0;color:var(--text-secondary);font-size:14px}
+.home-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3)}
+@media(max-width:900px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.home-tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:112px;padding:14px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);color:var(--text);box-shadow:none}
+.home-tile:hover{background:var(--surface-hover);border-color:var(--border-strong)}
+.home-tile:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.home-tile-icon{font-size:1.25rem;line-height:1}
+.home-tile-title{font-weight:650;font-size:15px;line-height:1.25}
+.home-tile-blurb{font-size:12px;line-height:1.35;color:var(--text-secondary)}
+.home-tile-meta{opacity:.92}
+.home-note{margin-top:var(--space-4);font-size:13px}
+body.eq-lab-view .app-view-tabs,
+body.eq-lab-view #entryGuide,
+body.eq-lab-view .quick-transport,
+body.eq-lab-view #trainingRoot,
+body.eq-lab-view #teachingRoot,
+body.eq-lab-view #exploreRoot,
+body.eq-lab-view #sunnyRoot,
+body.eq-lab-view #startingRoot,
+body.eq-lab-view #homeRoot,
+body.eq-lab-view #learningDashboard,
+body.eq-lab-view #audioOfflineTools,
+body.eq-lab-view #attributions,
+body.eq-lab-view #backupControls,
+body.eq-lab-view #offlinePanel,
+body.eq-lab-view footer{display:none!important}
+.eq-lab{display:grid;gap:var(--space-3)}
+.eq-lab-head{display:flex;gap:var(--space-3);align-items:flex-start}
+.eq-lab-head h2{margin:0;font-size:1.25rem}
+.eq-lab-progress{margin:0;color:var(--text-secondary);font-size:13px}
+.eq-lab-teach{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:var(--space-3)}
+.eq-lab-sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
+.eq-lab-feedback{min-height:1.4em;font-weight:600}
+.eq-lab-feedback.ok{color:var(--ok, #1f9d63)}
+.eq-lab-feedback.no{color:var(--danger, #d4534b)}
+.eq-lab-match{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
+.band-solo{min-height:var(--tap);min-width:var(--tap);padding:8px 12px}
+.band-solo[aria-pressed=true]{background:var(--accent-text);color:var(--bg);border-color:var(--accent-text)}
+#bandQRead{display:inline-block;min-width:2.5rem;font-variant-numeric:tabular-nums;color:var(--accent-text);font-weight:600}
+@media(max-width:700px){
+  .home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .eq-lab-sets,.eq-lab-match{grid-template-columns:1fr}
+}
+@media(max-width:380px){
+  .home-grid{grid-template-columns:1fr 1fr;gap:var(--space-2)}
+  .home-tile{min-height:96px;padding:12px}
+  .home-tile-title{font-size:13px}
+  .home-tile-blurb{font-size:11px}
+  /* eyebrow: full first-row span is set above; keep readable, no ellipsis */
+}
+@media(max-width:320px){
+  body>header small{font-size:10px;letter-spacing:.02em;white-space:normal;overflow:visible;text-overflow:clip}
+}
+
+
+/* v1.10.1 polish: sticky header, compact EQ help, skip-link */
+body.explore-view .quick-transport,body.eq-lab-view .quick-transport{display:none!important}
+body>header #stop,body>header .danger{position:static;top:auto}
+.eq-card,.dsp-controls,#bandSolo{scroll-margin-top:calc(var(--app-header-height, 96px) + 12px)}
+.eq-card .parameter-help summary,.eq-card .section-parameter-help summary{font-size:0!important;min-height:var(--tap);min-width:var(--tap);justify-content:center;padding:0;border-top:0;letter-spacing:0;color:transparent}
+.eq-card .parameter-help summary::before,.eq-card .section-parameter-help summary::before{content:"ⓘ";font-size:14px;color:var(--text-secondary)}
+.eq-card .parameter-wrap{display:flex;flex-direction:column}
+.eq-card .dsp-controls .parameter-help{margin-top:2px;padding-top:0;border-top:0}
+.eq-card .channel-section-head + .section-parameter-help{margin:0 0 var(--space-2)}
