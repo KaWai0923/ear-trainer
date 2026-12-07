@@ -1,4 +1,4 @@
-/* v1.10.1: home tiles, EQ Lab, Explore Solo + Q readout, version/eyebrow.
+/* v1.10.2: home tiles, EQ Lab, Explore Solo + Q readout, version/eyebrow.
    Run: NODE_PATH=/tmp/soundcheck-test-deps/node_modules node tests/v110-home-eq.cjs
    Also re-runs batch1. jsdom mocks — not real Safari/iPhone layout or audio. */
 'use strict';
@@ -83,7 +83,7 @@ async function run(){
   }finally{f.close()}
  });
 
- await test('H4: EQ Lab menu + boost/cut item scoring path; cache version 1.10.1',()=>{
+ await test('H4: EQ Lab menu + boost/cut item scoring path; cache version 1.10.2',()=>{
   const f=fixture(390);try{
    f.run('EqLab.open()');
    assert.ok(f.w.document.querySelectorAll('[data-set]').length>=8);
@@ -98,17 +98,84 @@ async function run(){
    assert.match(fb,/啱|唔啱/);
    assert.equal(f.w.document.getElementById('eqLabNext').disabled,false);
    const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
-   assert.match(sw,/VERSION='1.10.1'/);
+   assert.match(sw,/VERSION='1.10.2'/);
    const pc=JSON.parse(fs.readFileSync(path.join(root,'precache.json'),'utf8'));
-   assert.equal(pc.version,'1.10.1');
-   assert.ok(pc.shell.some(s=>s.includes('modules/home.js?v=1.10.1')));
-   assert.ok(pc.shell.some(s=>s.includes('modules/eq-lab.js?v=1.10.1')));
+   assert.equal(pc.version,'1.10.2');
+   assert.ok(pc.shell.some(s=>s.includes('modules/home.js?v=1.10.2')));
+   assert.ok(pc.shell.some(s=>s.includes('modules/eq-lab.js?v=1.10.2')));
+   assert.deepEqual(f.errors,[]);
+  }finally{f.close()}
+ });
+
+ await test('H7: EQ Lab warmup scores the brighter / thicker side, not merely the EQ side',()=>{
+  const f=fixture(390);try{
+   assert.equal(f.run("EqLab.abWinner({which:'B',gain:-6})"),'A'); // cut → flat side
+   assert.equal(f.run("EqLab.abWinner({which:'A',gain:-9})"),'B');
+   assert.equal(f.run("EqLab.abWinner({which:'B',gain:6})"),'B');  // boost → EQ'd side
+   assert.equal(f.run("EqLab.abWinner({which:'A',gain:9})"),'A');
+   const cut=f.run("EqLab.abDetail({dim:'bright',which:'B',gain:-6,freq:8000},true)");
+   assert.match(cut,/啱：/);
+   assert.match(cut,/A 先至亮/);
+   assert.match(cut,/B 喺 8k 削低咗 6 dB/);
+   assert.doesNotMatch(cut,/有處理嘅係/);
+   const bass=f.run("EqLab.abDetail({dim:'bass',which:'A',gain:-9,freq:80},false)");
+   assert.match(bass,/唔啱：/);
+   assert.match(bass,/B 先至低頻多／厚/);
+   assert.match(bass,/A 喺 80 削低咗 9 dB/);
+   f.run('EqLab.open(0)');
+   const cases=[
+    {dim:'bright',which:'B',gain:-6,freq:8000,pick:'A',ok:true,win:'A',hint:/A 先至亮/},
+    {dim:'bright',which:'B',gain:-6,freq:8000,pick:'B',ok:false,win:'A',hint:/A 先至亮/},
+    {dim:'bright',which:'A',gain:9,freq:4000,pick:'A',ok:true,win:'A',hint:/A 先至亮/},
+    {dim:'bright',which:'A',gain:9,freq:4000,pick:'B',ok:false,win:'A',hint:/A 先至亮/},
+    {dim:'bass',which:'B',gain:6,freq:125,pick:'B',ok:true,win:'B',hint:/B 先至低頻多／厚/},
+    {dim:'bass',which:'A',gain:-9,freq:80,pick:'B',ok:true,win:'B',hint:/B 先至低頻多／厚/},
+    {dim:'bass',which:'A',gain:-9,freq:80,pick:'A',ok:false,win:'B',hint:/B 先至低頻多／厚/}
+   ];
+   for(const c of cases){
+    const label=c.dim==='bright'?'邊個亮啲／高頻多啲？':'邊個低頻多／厚啲？';
+    f.run(`EqLab.loadItem(${JSON.stringify({kind:'ab',dim:c.dim,sample:'piano',freq:c.freq,gain:c.gain,Q:1.1,which:c.which,label})})`);
+    f.w.document.querySelector(`[data-ans=${c.pick}]`).click();
+    const fb=f.w.document.getElementById('eqLabFeedback').textContent;
+    assert.match(fb,c.ok?/^啱：/:/^唔啱：/);
+    assert.match(fb,c.hint);
+    assert.equal(f.w.document.getElementById('eqLabFeedback').classList.contains(c.ok?'ok':'no'),true);
+   }
+   assert.deepEqual(f.errors,[]);
+  }finally{f.close()}
+ });
+
+ await test('H8: loop transport default phrase, adjustable length/start, no auto-stop hard-coded at 4s in EQ Lab',()=>{
+  const f=fixture(390);try{
+   assert.equal(f.run('typeof LoopTransport'),'object');
+   f.run('LoopTransport.reset()');
+   assert.equal(f.run('LoopTransport.length({duration:48})'),8);
+   assert.equal(JSON.stringify(f.run('LoopTransport.bounds({duration:48})')),'[0,8]');
+   f.run('LoopTransport.setLength(4)');
+   assert.equal(JSON.stringify(f.run('LoopTransport.bounds({duration:48})')),'[0,4]');
+   f.run('LoopTransport.setStart(10)');
+   assert.equal(JSON.stringify(f.run('LoopTransport.bounds({duration:48})')),'[10,14]');
+   f.run('LoopTransport.setLength(16)');
+   assert.equal(JSON.stringify(f.run('LoopTransport.bounds({duration:48})')),'[10,26]');
+   f.run('LoopTransport.setStart(40)');
+   assert.equal(JSON.stringify(f.run('LoopTransport.bounds({duration:48})')),'[32,48]'); // clamped so 16s fits
+   f.run('LoopTransport.setLength(8)');
+   f.run('LoopTransport.setStart(0)');
+   const src=fs.readFileSync(path.join(root,'modules/eq-lab.js'),'utf8');
+   assert.match(src,/循環直至 STOP|LoopTransport/);
+   assert.doesNotMatch(src,/const now=ctx.currentTime,dur=4/);
+   f.run('EqLab.open(0)');
+   const bar=f.w.document.getElementById('loopTransport');
+   assert.ok(bar);
+   assert.equal(bar.hidden,false);
+   const label=f.w.document.getElementById('loopTransportLabel').textContent;
+   assert.match(label,/Loop\s+8\.0\s+秒/);
    assert.deepEqual(f.errors,[]);
   }finally{f.close()}
  });
 
  await test('H6: user-facing copy has no Golden Ear / 金耳朵 branding',()=>{
-  const files=['modules/eq-lab.js','modules/home.js','explore.js','index.html','app.js','dsp.js','style.css','teaching.js','sunny.js','modules/app-ui.js','modules/parameter-help.js','modules/fx-ui.js','modules/fx-help.js','modules/batch2-ui.js'];
+  const files=['modules/eq-lab.js','modules/loop-transport.js','modules/home.js','explore.js','index.html','app.js','dsp.js','style.css','teaching.js','sunny.js','modules/app-ui.js','modules/parameter-help.js','modules/fx-ui.js','modules/fx-help.js','modules/batch2-ui.js'];
   const bad=/金耳朵|Golden\s*Ear|goldeneartraining/i;
   for(const f of files){
    const s=fs.readFileSync(path.join(root,f),'utf8');
@@ -126,11 +193,11 @@ async function run(){
  console.log('\n--- batch1 regression ---');
  await runBatch1();
  const batch1=JSON.parse(fs.readFileSync(path.join(root,'batch1-test-results.json'),'utf8'));
- const report={version:'1.10.1',tests:results,passed:results.filter(x=>x.passed).length,total:results.length,batch1:{passed:batch1.passed,total:batch1.total,errors:batch1.errors},runner:'Node + jsdom mocks; not real iPhone'};
- fs.writeFileSync(path.join(root,'v1.10.1-test-results.json'),JSON.stringify(report,null,2));
+ const report={version:'1.10.2',tests:results,passed:results.filter(x=>x.passed).length,total:results.length,batch1:{passed:batch1.passed,total:batch1.total,errors:batch1.errors},runner:'Node + jsdom mocks; not real iPhone'};
+ fs.writeFileSync(path.join(root,'v1.10.2-test-results.json'),JSON.stringify(report,null,2));
  const failed=results.filter(x=>!x.passed).concat((batch1.errors||[]).map(n=>({name:n,passed:false})));
  process.exitCode=failed.length?1:0;
- console.log('v1.10.1 summary',report.passed+'/'+report.total,'batch1',batch1.passed+'/'+batch1.total);
+ console.log('v1.10.2 summary',report.passed+'/'+report.total,'batch1',batch1.passed+'/'+batch1.total);
 }
 
 run();

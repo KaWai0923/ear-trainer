@@ -30,6 +30,7 @@ const Home=(()=>{
   leaveOthers();
   enabled=true;
   document.body.classList.add('home-view');
+  if(typeof LoopTransport!=='undefined')LoopTransport.syncVisibility();
   document.body.classList.remove('explore-view','teaching-view','sunny-view','eq-lab-view');
   for(const id of ['trainTab','teachTab','exploreTab','sunnyTab','startingTab'])if($(id))$(id).setAttribute('aria-pressed','false');
   const root=$('homeRoot');if(!root)return;
@@ -47,6 +48,7 @@ const Home=(()=>{
   document.body.classList.remove('home-view');
   const root=$('homeRoot');if(root){root.hidden=true;root.innerHTML=''}
   if($('homeBtn')){$('homeBtn').hidden=false;$('homeBtn').setAttribute('aria-pressed','false')}
+  if(typeof LoopTransport!=='undefined')LoopTransport.syncVisibility();
  }
  function openTraining(module){
   hideChrome();

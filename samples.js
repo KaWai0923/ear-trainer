@@ -1,6 +1,48 @@
 'use strict';
 const REAL_SAMPLES = [
   {
+    "id": "long-mix",
+    "label": "長句 · 合成樂隊 48 秒",
+    "author": "Soundcheck Lab",
+    "source": "in-house",
+    "download": "samples/long-mix.mp3",
+    "licence": "CC0 1.0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "file": "samples/long-mix.mp3",
+    "kind": "bed",
+    "note": "本機合成：100 BPM 鼓、Bass 同電鋼琴進行，無第三方音軌。適合揀一段 loop 做 A/B。",
+    "duration": 48,
+    "modifications": "Original rendered bed, loudness normalized to -23 LUFS target, peak ceiling -3 dBTP, edge fades, 44.1 kHz MP3 128 kbps."
+  },
+  {
+    "id": "long-drums",
+    "label": "長句 · 合成鼓組 48 秒",
+    "author": "Soundcheck Lab",
+    "source": "in-house",
+    "download": "samples/long-drums.mp3",
+    "licence": "CC0 1.0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "file": "samples/long-drums.mp3",
+    "kind": "bed",
+    "note": "本機合成鼓組 groove，間中有 fill。無第三方音軌。",
+    "duration": 48,
+    "modifications": "Original rendered bed, loudness normalized to -23 LUFS target, peak ceiling -3 dBTP, edge fades, 44.1 kHz MP3 128 kbps."
+  },
+  {
+    "id": "long-keys",
+    "label": "長句 · 合成鍵盤 48 秒",
+    "author": "Soundcheck Lab",
+    "source": "in-house",
+    "download": "samples/long-keys.mp3",
+    "licence": "CC0 1.0",
+    "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "file": "samples/long-keys.mp3",
+    "kind": "bed",
+    "note": "本機合成鍵盤／Bass 進行，輕微 hi-hat 脈衝方便對拍。無第三方音軌。",
+    "duration": 48,
+    "modifications": "Original rendered bed, loudness normalized to -23 LUFS target, peak ceiling -3 dBTP, edge fades, 44.1 kHz MP3 128 kbps."
+  },
+  {
     "id": "female-sung",
     "label": "女聲 · Singing notes",
     "author": "owstu",

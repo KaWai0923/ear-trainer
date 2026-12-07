@@ -4,6 +4,28 @@ All samples: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.
 Source pages checked during this build. No Cambridge-MT or restricted redistribution sources used.
 Freesound downloads use the public HQ MP3 preview URLs, not authenticated original downloads.
 
+## samples/long-mix.mp3
+
+Creator: Soundcheck Lab (in-house synthesis)
+Licence: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+Original 48 s stereo bed at 100 BPM (drums, bass, electric-piano progression). No third-party stems.
+Changes: Rendered 44.1 kHz, loudness normalized to -23 LUFS target, peak ceiling -3 dBTP, edge fades, MP3 128 kbps.
+
+## samples/long-drums.mp3
+
+Creator: Soundcheck Lab (in-house synthesis)
+Licence: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+Original 48 s drum-kit groove with fills. No third-party stems.
+Changes: Rendered 44.1 kHz, loudness normalized to -23 LUFS target, peak ceiling -3 dBTP, edge fades, MP3 128 kbps.
+
+## samples/long-keys.mp3
+
+Creator: Soundcheck Lab (in-house synthesis)
+Licence: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+Original 48 s keys and bass progression with a light hat pulse. No third-party stems.
+Changes: Rendered 44.1 kHz, loudness normalized to -23 LUFS target, peak ceiling -3 dBTP, edge fades, MP3 128 kbps.
+
+
 ## samples/female-sung.mp3
 
 Creator: owstu

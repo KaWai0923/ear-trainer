@@ -1,0 +1,45 @@
+{
+  "version": "1.10.2",
+  "tests": [
+    {
+      "name": "H1: default landing is tile home; 音響工程課程 tile present; 320/390 grid usable",
+      "passed": true
+    },
+    {
+      "name": "H2: tiles open training / explore / sunny / eq-lab; home button returns",
+      "passed": true
+    },
+    {
+      "name": "H3: Explore Solo toggles bandpass audition; Q readout tracks slider; progress keys preserved",
+      "passed": true
+    },
+    {
+      "name": "H4: EQ Lab menu + boost/cut item scoring path; cache version 1.10.2",
+      "passed": true
+    },
+    {
+      "name": "H7: EQ Lab warmup scores the brighter / thicker side, not merely the EQ side",
+      "passed": true
+    },
+    {
+      "name": "H8: loop transport default phrase, adjustable length/start, no auto-stop hard-coded at 4s in EQ Lab",
+      "passed": true
+    },
+    {
+      "name": "H6: user-facing copy has no Golden Ear / 金耳朵 branding",
+      "passed": true
+    },
+    {
+      "name": "H5: sub-app folders untouched (vocab/bjj/fx still present, not modified by this suite)",
+      "passed": true
+    }
+  ],
+  "passed": 8,
+  "total": 8,
+  "batch1": {
+    "passed": 11,
+    "total": 11,
+    "errors": []
+  },
+  "runner": "Node + jsdom mocks; not real iPhone"
+}

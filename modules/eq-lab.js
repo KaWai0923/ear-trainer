@@ -5,7 +5,7 @@ const EqLab=(()=>{
  let enabled=false,setIndex=0,itemIndex=0,current=null,answered=false,score=null,listenClock={total:0,start:null};
  const regions=[['low','低頻 Low',125],['mid','中頻 Mid',1000],['high','高頻 High',6000]];
  const sets=[
-  {id:'warmup-bright',title:'熱身 · 邊個亮啲',teach:'先聽 A 再聽 B。只問「邊個高頻多啲／亮啲」——唔使講 Hz。',kind:'ab',dim:'bright',n:6},
+  {id:'warmup-bright',title:'熱身 · 邊個亮啲',teach:'先聽 A 再聽 B。只問「邊個高頻多啲／亮啲」——唔使講 Hz。頂部進度條可以較 loop 長度同起點，A/B 共用同一段。',kind:'ab',dim:'bright',n:6},
   {id:'warmup-bass',title:'熱身 · 邊個低頻多',teach:'同樣 A/B。聽 kick／低音有冇變厚，唔好靠整體音量估（兩個都會正規化）。',kind:'ab',dim:'bass',n:6},
   {id:'boost-cut',title:'Boost 定 Cut',teach:'聽到改變之後，判斷係推高定削低某一帶。Cut 有時喺「改返原聲」嗰下先最明顯。',kind:'boostcut',n:8},
   {id:'region',title:'低／中／高 區域',teach:'先將頻譜分成三區：約 &lt;400 Hz、400–2.5 kHz、&gt;2.5 kHz。只答區域，唔使精確 Hz。',kind:'region',n:8},
@@ -17,6 +17,36 @@ const EqLab=(()=>{
  const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const rand=a=>a[Math.floor(Math.random()*a.length)];
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ /* Warmup A/B: the brighter / thicker side is the EQ'd side on a boost, and the flat side on a cut. */
+ function abWinner(item){return item.gain>0?item.which:(item.which==='A'?'B':'A')}
+ function abDetail(item,ok){
+  const win=abWinner(item);
+  const trait=item.dim==='bass'?'低頻多／厚':'亮／高頻多';
+  const verb=item.gain>0?'推高':'削低';
+  return (ok?'啱：':'唔啱：')+item.which+' 喺 '+hz(item.freq)+' '+verb+'咗 '+Math.abs(item.gain)+' dB，所以 '+win+' 先至'+trait;
+ }
+ async function abMatchGain(buffer,item){
+  if(typeof OfflineRender==='undefined'||!ctx)return 1;
+  const bounds=(typeof LoopTransport!=='undefined'?LoopTransport.bounds(buffer):null)||(buffer===fileBuffer?[+$('loopStart').value,+$('loopEnd').value]:[0,Math.min(8,buffer.duration||8)]);
+  const key=JSON.stringify(['eqlab-ab',item.sample,item.freq,item.gain,item.Q,bounds]);
+  const makeup=await OfflineRender.match(buffer,key,async()=>{
+   const sr=ctx.sampleRate,dur=Math.max(.25,(bounds[1]-bounds[0])||8),ch=Math.max(1,buffer.numberOfChannels||1);
+   async function render(eq){
+    const off=new OfflineAudioContext(ch,Math.ceil(sr*dur),sr);
+    const nodes=[];
+    const {s,start}=startBuffer(off,buffer,nodes,true,bounds);
+    let t=s;
+    if(eq){const n=filter(off,'peaking',item.freq,item.gain,item.Q);t.connect(n);t=n}
+    t.connect(off.destination);
+    s.start(0,start);
+    return off.startRendering();
+   }
+   const dry=await render(false),wet=await render(true);
+   const dryR=await OfflineRender.rms(dry),wetR=await OfflineRender.rms(wet);
+   return dryR/Math.max(1e-6,wetR);
+  });
+  return clamp(+makeup||1,.25,4);
+ }
  function leave(showHomeAfter=true){
   if(!enabled)return;
   stop();enabled=false;current=null;answered=false;
@@ -41,6 +71,7 @@ const EqLab=(()=>{
   $('eqLabRoot').hidden=false;
   if(Number.isInteger(startSet))nextItem(true);else renderMenu();
   window.scrollTo(0,0);
+  if(typeof LoopTransport!=='undefined')LoopTransport.syncVisibility();
  }
  function nextItem(freshSet){
   stop();answered=false;score=null;listenClock={total:0,start:null};
@@ -50,7 +81,7 @@ const EqLab=(()=>{
   current=makeItem(set);render();
  }
  function makeItem(set){
-  const sample=rand(['full-mix','female-spoken','acoustic-guitar','piano','drum-kit','bass']);
+  const sample=rand(['long-mix','long-keys','long-drums','full-mix','female-spoken','acoustic-guitar','piano','drum-kit','bass']);
   if(set.kind==='ab'){
    const dim=set.dim,boost=Math.random()<.5;
    const freq=dim==='bright'?rand([4000,6000,8000]):rand([80,125,200]);
@@ -91,10 +122,21 @@ const EqLab=(()=>{
   stop();const token=playToken;try{
    await audio();const buffer=await (async()=>{const prev=$('source').value;$('source').value=current.sample;try{return await sourceBuffer()}finally{$('source').value=prev}})();
    if(token!==playToken||!enabled)return;
+   let makeup=1;
+   if(current.kind==='ab'&&which===current.which){
+    status('配對 A/B RMS 響度，請稍候…');
+    try{makeup=await abMatchGain(buffer,current)}catch(e){makeup=1}
+    if(token!==playToken||!enabled)return;
+   }
    const nodes=[],fade=ctx.createGain();fade.gain.value=0;fade.connect(master);
    const {s,start}=startBuffer(ctx,buffer,nodes);let tail=s;
    const apply=(freq,gain,Q)=>{const n=filter(ctx,'peaking',freq,gain,Q);nodes.push(n);tail.connect(n);tail=n};
-   if(current.kind==='ab'){if(which===current.which)apply(current.freq,current.gain,current.Q)}
+   if(current.kind==='ab'){
+    if(which===current.which){
+     apply(current.freq,current.gain,current.Q);
+     const g=ctx.createGain();g.gain.value=makeup;nodes.push(g);tail.connect(g);tail=g;
+    }
+   }
    else if(current.kind==='match'){
     if(which==='own')apply(current.guess.freq,current.guess.gain,current.guess.Q);
     else if(which==='ref'||which==='question'||which==='B')apply(current.freq,current.gain,current.Q);
@@ -103,16 +145,18 @@ const EqLab=(()=>{
     if(hot){const g=ctx.createGain();g.gain.value=Math.pow(10,current.boost/20);nodes.push(g);tail.connect(g);tail=g}
    }else if(which==='question'||which==='B'||which==='ref')apply(current.freq,current.gain,current.Q);
    tail.connect(fade);
-   const now=ctx.currentTime,dur=4;fade.gain.setValueAtTime(0,now);fade.gain.linearRampToValueAtTime(1,now+.05);fade.gain.setValueAtTime(1,now+dur-.15);fade.gain.linearRampToValueAtTime(0,now+dur);
-   s.start(now,start);s.stop(now+dur+.05);voices.push({nodes,fade});
+   const now=ctx.currentTime,loopSec=(typeof LoopTransport!=='undefined'?LoopTransport.length(buffer):Math.min(8,buffer.duration||8));
+   fade.gain.setValueAtTime(0,now);fade.gain.linearRampToValueAtTime(1,now+.05);
+   s.start(now,start);voices.push({nodes,fade});
+   if(typeof LoopTransport!=='undefined'){LoopTransport.watch(now,buffer);LoopTransport.setReplay(()=>playLab(which))}
    if(!listenClock.start)listenClock.start=Date.now();
-   status('EQ Lab 播放中…');
+   status('EQ Lab 播放中 · Loop '+loopSec.toFixed(1)+' 秒，循環直至 STOP');
   }catch(e){if(token===playToken)status('EQ Lab 播放失敗：'+e.message)}
  }
  function submit(answer){
   if(!enabled||!current||answered)return;
   answered=true;let ok=false,detail='';
-  if(current.kind==='ab'){ok=answer===current.which;detail=ok?'啱：有 EQ 嗰邊係 '+current.which:'唔啱：有處理嘅係 '+current.which+'（'+hz(current.freq)+' / '+current.gain+' dB）'}
+  if(current.kind==='ab'){ok=answer===abWinner(current);detail=abDetail(current,ok)}
   else if(current.kind==='boostcut'){ok=answer===current.answer;detail=(ok?'啱：':'唔啱：')+(current.gain>0?'Boost ':'Cut ')+hz(current.freq)+' · '+current.gain+' dB'}
   else if(current.kind==='region'){ok=answer===current.answer;detail=(ok?'啱：':'唔啱：')+current.label+' · '+hz(current.freq)}
   else if(current.kind==='qwidth'){ok=answer===current.answer;detail=(ok?'啱：':'唔啱：')+(current.answer==='wide'?'闊 Q ':'窄 Q ')+'Q='+fmt(current.Q,2)}
@@ -189,5 +233,7 @@ const EqLab=(()=>{
   AppHooks.emit('navigation:refreshed');
  }
  AppHooks.on('navigation:leave-extra',()=>{if(enabled)leave(false)});
- return {get enabled(){return enabled},open,leave,sets,playLab};
+ function loadItem(item){if(!enabled||!item)return;current=item;answered=false;score=null;listenClock={total:0,start:null};render()}
+ return {get enabled(){return enabled},open,leave,sets,playLab,abWinner,abDetail,loadItem,get current(){return current}};
+
 })();
