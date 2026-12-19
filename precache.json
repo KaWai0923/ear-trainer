@@ -1,5 +1,5 @@
 {
-  "version": "1.10.2",
+  "version": "2.0.0",
   "shell": [
     "index.html",
     "manifest.webmanifest",
@@ -59,7 +59,22 @@
     "starting-points/starting-points.md",
     "starting-points/source-verification.json",
     "modules/starting-eq.js?v=1.10.2",
-    "theme.js?v=1.10.2"
+    "theme.js?v=1.10.2",
+    "legacy.html",
+    "path.js",
+    "path.css",
+    "path-update.js",
+    "samples/LICENCES.md",
+    "samples/overhead.mp3",
+    "samples/sibilant-voice.mp3",
+    "samples/acoustic-guitar.mp3",
+    "samples/bass.mp3",
+    "samples/drum-kit.mp3",
+    "samples/female-spoken.mp3",
+    "samples/full-mix.mp3",
+    "samples/male-spoken.mp3",
+    "samples/piano.mp3",
+    "samples/snare.mp3"
   ],
   "samples": [
     "samples/acoustic-guitar.mp3",
@@ -76,6 +91,8 @@
     "samples/male-spoken.mp3",
     "samples/male-sung.mp3",
     "samples/piano.mp3",
-    "samples/snare.mp3"
+    "samples/snare.mp3",
+    "samples/overhead.mp3",
+    "samples/sibilant-voice.mp3"
   ]
 }

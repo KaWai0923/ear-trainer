@@ -134,3 +134,23 @@ Licence: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
 30–50 s excerpt of Share for Free; vocals and band. Credits: Annett Zobel, Britta Radig, Christian Rotzoll, Jan Rieger, Lia Orr, Matthias Hupfer, Petra Amasreiter, Philipp von Böselager, Stephan Clemenz, Steffen Hippeli, Tobias Westphal, Torsten Simon.
 Changes: Excerpt, normalized -23 LUFS target / -3 dBTP, fades, MP3 128 kbps.
 
+
+## samples/overhead.mp3 (added in local path rebuild, 2026-12-19)
+
+Title: cymbals_overhead#16.19.mp3
+Creator: jowall79
+Source: https://freesound.org/people/jowall79/sounds/545151/
+Download: https://cdn.freesound.org/previews/545/545151_12172618-hq.mp3
+Licence: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+Description: drum overhead / cymbals recording (Seendosi Drums samples), mono.
+Changes: loudness normalized toward -23 LUFS, edge fades, 44.1 kHz MP3 128 kbps.
+
+## samples/sibilant-voice.mp3 (added in local path rebuild, 2026-12-19)
+
+Title: Reverbera x0 10 - Sibilant Female Hiss - complex pitch sustained
+Creator: REVERBERA
+Source: https://freesound.org/people/REVERBERA/sounds/850963/
+Download: https://cdn.freesound.org/previews/850/850963_18428163-hq.mp3
+Licence: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+Description: continuous sibilant female voice sound.
+Changes: loudness normalized toward -23 LUFS, edge fades, 44.1 kHz MP3 128 kbps.
